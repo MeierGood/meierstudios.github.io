@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Us. — Meier Studios Special</title>
+<link rel="icon" href="https://www.meierstudios.com/forweb.ico">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Pinyon+Script&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300;1,9..144,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400&family=Caveat:wght@400;500&display=swap">
+<style>
+/* ========== 共用基础 ========== */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+ font-family:'Inter',-apple-system,'PingFang SC',sans-serif;
+ color:#2a1a20;
+ background:linear-gradient(135deg,#fce4ec,#f8bbd0,#f48fb1,#fce4ec,#f8bbd0);
+ background-size:400% 400%;
+ animation:gradFlow 18s ease infinite;
+ position:relative;overflow-x:hidden;
+ min-height:100vh;
+ -webkit-tap-highlight-color:transparent;
+}
+@keyframes gradFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+body::before{
+ content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+ background:
+ radial-gradient(ellipse 600px 600px at 15% 20%,rgba(255,255,255,.5),transparent),
+ radial-gradient(ellipse 500px 500px at 80% 60%,rgba(255,182,193,.4),transparent),
+ radial-gradient(ellipse 400px 400px at 50% 80%,rgba(255,255,255,.35),transparent);
+ animation:orbDrift 12s ease-in-out infinite alternate;
+}
+@keyframes orbDrift{0%{transform:translate(0,0)}100%{transform:translate(30px,-20px) scale(1.08)}}
+body::after{
+ content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+ background-image:
+ radial-gradient(1.5px 1.5px at 10% 15%,rgba(255,255,255,.7),transparent),
+ radial-gradient(1px 1px at 25% 45%,rgba(255,255,255,.5),transparent),
+ radial-gradient(2px 2px at 40% 25%,rgba(255,220,230,.6),transparent),
+ radial-gradient(1px 1px at 55% 70%,rgba(255,255,255,.4),transparent),
+ radial-gradient(1.5px 1.5px at 70% 35%,rgba(255,255,255,.6),transparent),
+ radial-gradient(1px 1px at 85% 55%,rgba(255,255,255,.5),transparent),
+ radial-gradient(2px 2px at 15% 80%,rgba(255,220,230,.5),transparent),
+ radial-gradient(1px 1px at 92% 12%,rgba(255,255,255,.6),transparent);
+ animation:twinkle 4s ease-in-out infinite alternate;
+}
+@keyframes twinkle{0%{opacity:.5}100%{opacity:1}}
+/* 爱心雨 */
+.heart-rain{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.rain-heart{position:absolute;top:-30px;animation:rainFall linear infinite}
+@keyframes rainFall{
+ 0%{transform:translateY(0) rotate(0deg);opacity:0}
+ 8%{opacity:var(--ho,.6)}
+ 85%{opacity:var(--ho,.6)}
+ 100%{transform:translateY(calc(100vh + 60px)) rotate(var(--hr,360deg)) scale(var(--hs,.6));opacity:0}
+}
+/* ========== 视图切换 ========== */
+#view-signin,#view-us{display:none}
+body.mode-signin #view-signin{display:flex;flex-direction:column;min-height:100vh}
+body.mode-us #view-us{display:block}
+/* ============================================================
+ 视图 A：登录页
+ ============================================================ */
+#view-signin .top{
+ position:relative;z-index:2;display:flex;align-items:center;gap:9px;
+ padding:18px 26px;
+}
+#view-signin .top .logo{width:30px;height:30px;border-radius:50%;object-fit:contain;background:rgba(255,255,255,.35)}
+#view-signin .top .brand{font-size:12px;letter-spacing:1.6px;font-weight:500;color:#2a1a20}
+#view-signin .top .special{font-family:'Pinyon Script',cursive;font-size:22px;line-height:1;color:#c2185b}
+#view-signin .top .special::before{content:'♥';font-size:12px;vertical-align:2px;margin-right:3px}
+#view-signin .stage{
+ position:relative;z-index:2;flex:1;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;padding:20px 24px 60px;
+}
+#view-signin .tag{
+ font-family:'Caveat',cursive;font-size:15px;color:#b08a95;
+ transform:rotate(-1.5deg);margin-bottom:14px;
+}
+#view-signin h1{
+ font-family:'Fraunces',serif;font-weight:300;font-style:italic;
+ font-size:clamp(30px,6vw,54px);letter-spacing:-1px;color:#2a1a20;
+ text-align:center;line-height:1.15;
+}
+#view-signin h1 .script{
+ font-family:'Pinyon Script',cursive;font-style:normal;color:#c2185b;
+ display:block;font-size:clamp(36px,7vw,62px);margin-top:2px;
+}
+#view-signin .sub{
+ font-family:'Cormorant Garamond',serif;font-style:italic;font-size:15px;
+ color:#8a7a80;margin:14px 0 34px;text-align:center;font-weight:300;
+}
+/* 信纸卡片（登录） */
+#view-signin .auth-card{
+ background:#fffef5;position:relative;
+ border-radius:2px 18px 2px 18px;
+ padding:44px 40px 38px 76px;width:min(440px,100%);
+ box-shadow:2px 4px 24px rgba(194,24,91,.10),0 2px 6px rgba(0,0,0,.05);
+ transform:rotate(-.5deg);
+ overflow:hidden;
+}
+#view-signin .auth-card::before{
+ content:'';position:absolute;top:0;left:0;right:0;height:3px;
+ background:linear-gradient(90deg,#c2185b 60%,transparent);
+ border-radius:2px 18px 0 0;
+}
+#view-signin .auth-card::after{
+ content:'';position:absolute;top:0;bottom:0;left:56px;width:1px;
+ background:rgba(194,24,91,.14);
+}
+#view-signin .auth-lines{
+ position:absolute;top:0;bottom:0;left:66px;right:14px;
+ background-image:repeating-linear-gradient(
+ to bottom,
+ transparent,transparent 33px,
+ rgba(194,24,91,.07) 33px,rgba(194,24,91,.07) 34px
+ );
+ pointer-events:none;
+}
+#view-signin .auth-deco{
+ position:absolute;bottom:10px;right:14px;
+ font-family:'Pinyon Script',cursive;font-size:32px;color:rgba(194,24,91,.10);
+}
+#view-signin .auth-sal{
+ font-family:'Pinyon Script',cursive;font-size:27px;color:#c2185b;
+ margin-bottom:20px;position:relative;z-index:1;
+}
+#view-signin .field{margin-bottom:18px;position:relative;z-index:1}
+#view-signin .field label{
+ display:block;font-family:'Caveat',cursive;font-size:15px;color:#8a6a70;margin-bottom:6px;
+}
+#view-signin .field input{
+ width:100%;background:rgba(255,255,255,.7);
+ border:1px solid rgba(194,24,91,.18);border-radius:3px 10px 3px 10px;
+ padding:13px 15px;font-size:16px;font-family:'Cormorant Garamond',serif;
+ color:#2a1a20;outline:none;transition:.25s;
+}
+#view-signin .field input::placeholder{color:#c0aab0;font-style:italic}
+#view-signin .field input:focus{border-color:#c2185b;box-shadow:0 0 0 3px rgba(194,24,91,.10)}
+#view-signin .pw-wrap{position:relative}
+#view-signin .eye{
+ position:absolute;right:8px;top:50%;transform:translateY(-50%);
+ border:none;background:none;cursor:pointer;color:#b08a95;font-size:16px;
+ padding:8px;line-height:1;
+}
+#view-signin .eye:hover{color:#c2185b}
+#view-signin .login-btn{
+ width:100%;margin-top:8px;padding:14px;border:none;cursor:pointer;
+ background:linear-gradient(120deg,#d81b60,#c2185b);
+ color:#fff;border-radius:3px 12px 3px 12px;
+ font-family:'Fraunces',serif;font-size:16px;letter-spacing:3px;
+ transition:.3s;position:relative;overflow:hidden;
+}
+#view-signin .login-btn:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(194,24,91,.35)}
+#view-signin .login-btn:active{transform:translateY(0)}
+#view-signin .err{
+ min-height:20px;margin-top:12px;text-align:center;
+ font-family:'Caveat',cursive;font-size:15px;color:#c2185b;
+ position:relative;z-index:1;
+}
+#view-signin .shake{animation:shake .5s}
+@keyframes shake{
+ 0%,100%{transform:rotate(-.5deg) translateX(0)}
+ 20%{transform:rotate(-.5deg) translateX(-10px)}
+ 40%{transform:rotate(-.5deg) translateX(10px)}
+ 60%{transform:rotate(-.5deg) translateX(-6px)}
+ 80%{transform:rotate(-.5deg) translateX(6px)}
+}
+#view-signin .foot{
+ position:relative;z-index:2;text-align:center;padding:0 0 30px;
+ font-family:'Caveat',cursive;font-size:13px;color:#b08a95;opacity:.6;
+}
+/* 欢迎遮罩 */
+.overlay{
+ position:fixed;inset:0;z-index:50;display:none;
+ align-items:center;justify-content:center;flex-direction:column;
+ background:rgba(252,228,236,.88);backdrop-filter:blur(8px);
+}
+.overlay.show{display:flex}
+.overlay .big{
+ font-family:'Pinyon Script',cursive;font-size:clamp(44px,8vw,72px);
+ color:#c2185b;animation:pop .8s cubic-bezier(.22,1,.36,1);
+}
+.overlay .txt{
+ font-family:'Cormorant Garamond',serif;font-style:italic;
+ color:#6a5a60;margin-top:10px;font-size:17px;
+}
+@keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+/* 全屏错误提示 */
+.fullscreen-prompt{
+ position:fixed;inset:0;z-index:999;display:none;
+ align-items:center;justify-content:center;
+ padding:32px;text-align:center;
+ background:rgba(252,228,236,.97);backdrop-filter:blur(12px);
+}
+.fullscreen-prompt.show{display:flex !important}
+.fullscreen-prompt .inner{width:min(760px,100%);animation:pop .5s cubic-bezier(.22,1,.36,1)}
+.fullscreen-prompt .ico{
+ font-size:46px;color:#c2185b;line-height:1;
+ animation:beat 1.4s ease-in-out infinite;margin-bottom:22px;
+}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.16)}}
+.fullscreen-prompt h2{
+ font-family:'Fraunces',serif;font-weight:300;font-style:italic;
+ font-size:clamp(24px,4.6vw,46px);line-height:1.32;color:#2a1a20;
+ letter-spacing:-.5px;margin-bottom:28px;
+}
+.fullscreen-prompt button{
+ padding:14px 42px;border:none;cursor:pointer;
+ background:linear-gradient(120deg,#d81b60,#c2185b);
+ color:#fff;border-radius:3px 12px 3px 12px;
+ font-family:'Fraunces',serif;font-size:15px;
+ letter-spacing:2.5px;transition:.25s;
+}
+.fullscreen-prompt button:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(194,24,91,.35)}
+/* ============================================================
+ 视图 B：主站
+ ============================================================ */
+nav{
+ position:sticky;top:0;left:0;width:100%;
+ display:flex;justify-content:space-between;align-items:center;
+ padding:14px 24px;z-index:100;
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+ background:rgba(255,240,245,.55);
+ border-bottom:1px solid rgba(255,255,255,.25);
+}
+.nav-left{display:flex;align-items:center;gap:9px;min-width:0}
+.nav-logo{
+ width:28px;height:28px;border-radius:50%;
+ object-fit:contain;flex:0 0 auto;background:rgba(255,255,255,.35);
+}
+.nav-brand{
+ font-family:'Inter',-apple-system,'PingFang SC',sans-serif;
+ font-size:12px;letter-spacing:1.6px;font-weight:500;
+ color:#2a1a20;white-space:nowrap;
+}
+.nav-special{
+ font-family:'Pinyon Script',cursive;
+ font-size:21px;line-height:1;color:#c2185b;white-space:nowrap;
+}
+.nav-special::before{
+ content:'♥';font-size:12px;vertical-align:2px;margin-right:3px;
+}
+.lang-btn{
+ width:36px;height:36px;padding:0;border:1px solid rgba(194,24,91,.14);
+ background:rgba(255,255,255,.55);
+ border-radius:50%;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;
+ color:#c2185b;flex:0 0 auto;transition:all .2s;
+}
+.lang-btn:hover{background:rgba(255,255,255,.9);transform:scale(1.08);color:#a01050}
+.lang-btn svg{width:19px;height:19px;display:block}
+.lang-menu{
+ position:absolute;top:58px;right:24px;
+ background:rgba(255,255,255,.95);backdrop-filter:blur(16px);
+ border-radius:10px;display:none;overflow:hidden;min-width:140px;
+ box-shadow:0 8px 32px rgba(194,24,91,.1);
+}
+.lang-menu.show{display:block}
+.lang-menu button{
+ display:flex;justify-content:space-between;align-items:center;
+ width:100%;padding:11px 16px;border:none;background:none;
+ color:#2a1a20;text-align:left;font-size:13px;cursor:pointer;
+ font-family:'Inter',sans-serif;
+}
+.lang-menu button:hover{background:rgba(194,24,91,.05)}
+.content{position:relative;z-index:2;max-width:860px;margin:0 auto;padding:0 24px}
+.reveal{opacity:0;transform:translateY(28px);transition:all .85s cubic-bezier(.22,1,.36,1)}
+.reveal.visible{opacity:1;transform:translateY(0)}
+.hero{
+ min-height:calc(100vh - 64px);display:flex;flex-direction:column;justify-content:center;
+ padding:60px 0 40px;position:relative;
+}
+.hero .tag{font-family:'Caveat',cursive;font-size:14px;color:#b08a95;margin-bottom:20px;transform:rotate(-1.5deg);display:inline-block}
+.hero h1{font-family:'Fraunces',serif;font-weight:300;font-style:italic;font-size:clamp(42px,8.5vw,82px);line-height:1.08;letter-spacing:-1.5px;color:#2a1a20;margin-bottom:6px}
+.hero h1 .script{font-family:'Pinyon Script',cursive;font-style:normal;color:#c2185b;display:block;font-size:clamp(50px,9.5vw,90px);margin-top:-6px}
+.hero .lead{font-family:'Cormorant Garamond',serif;font-size:clamp(16px,2.3vw,20px);line-height:1.75;color:#6a5a60;max-width:440px;margin-top:22px;font-weight:300;font-style:italic}
+.hero .handnote{font-family:'Caveat',cursive;font-size:15px;color:#c2185b;opacity:.55;margin-top:14px;transform:rotate(-2deg)}
+.scroll-hint{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;opacity:.3}
+.scroll-hint .s-txt{font-size:8px;letter-spacing:3px;text-transform:uppercase}
+.scroll-hint .line{width:1px;height:28px;background:#2a1a20;animation:drawL 2s infinite}
+@keyframes drawL{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+.quote-section{padding:80px 0 100px;text-align:center}
+.quote-section blockquote{font-family:'Fraunces',serif;font-weight:300;font-style:italic;font-size:clamp(20px,3.8vw,34px);line-height:1.45;color:#3a2a30;max-width:580px;margin:0 auto;position:relative}
+.quote-section blockquote::before{content:'❝';position:absolute;top:-30px;left:-20px;font-family:'Pinyon Script',cursive;font-size:60px;color:rgba(194,24,91,.1);line-height:1}
+.quote-section .attr{margin-top:20px;font-family:'Caveat',cursive;font-size:14px;color:#b08a95}
+.chapters{padding:60px 0 80px}
+.chapters .section-tag{font-family:'Caveat',cursive;font-size:14px;color:#b08a95;margin-bottom:40px;transform:rotate(-1deg);display:inline-block}
+.chapter-1{display:grid;grid-template-columns:1.1fr 1fr;gap:0;margin-bottom:80px;align-items:center}
+.chapter-1 .text{padding-right:36px}
+.chapter-1 .visual,
+.chapter-2 .visual{
+ background:#fffef5;position:relative;padding:32px 28px;min-height:200px;
+ box-shadow:2px 3px 12px rgba(194,24,91,.06),0 1px 3px rgba(0,0,0,.04);
+}
+.chapter-1 .visual{border-radius:2px 8px 2px 8px;transform:rotate(.8deg)}
+.chapter-2 .visual{border-radius:8px 2px 8px 2px;transform:rotate(-.6deg);margin-right:32px}
+.chapter-1 .visual::before,
+.chapter-2 .visual::before{
+ content:'';position:absolute;top:0;left:0;right:0;height:3px;
+ background:linear-gradient(90deg,#c2185b 60%,transparent);
+}
+.chapter-1 .visual::after,
+.chapter-2 .visual::after{
+ content:'';position:absolute;top:0;bottom:0;left:60px;width:1px;
+ background:rgba(194,24,91,.1);
+}
+.paper-lines{
+ position:absolute;top:28px;bottom:0;left:70px;right:16px;
+ background-image:repeating-linear-gradient(
+ to bottom,
+ transparent,transparent 34px,
+ rgba(194,24,91,.07) 34px,rgba(194,24,91,.07) 35px
+ );
+ pointer-events:none;
+}
+.paper-date{
+ font-family:'Fraunces',serif;font-weight:300;
+ font-size:clamp(22px,3.2vw,34px);
+ color:#c2185b;margin-bottom:12px;position:relative;z-index:1;letter-spacing:1px;
+}
+.paper-desc{
+ font-family:'Caveat',cursive;font-size:clamp(17px,2.2vw,21px);
+ color:#8a6a70;line-height:1.8;position:relative;z-index:1;padding-left:16px;
+}
+.paper-deco{
+ font-family:'Pinyon Script',cursive;font-size:36px;
+ color:rgba(194,24,91,.08);position:absolute;bottom:12px;right:14px;
+}
+.chapter-2{display:grid;grid-template-columns:.85fr 1.15fr;gap:0;margin-bottom:80px;align-items:center}
+.chapter-3{background:rgba(255,255,255,.38);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.4);border-radius:6px 20px 6px 20px;padding:36px 32px;margin-bottom:40px;transform:rotate(.4deg);position:relative}
+.chapter-3::after{content:'~ ♥ ~';position:absolute;bottom:-14px;right:24px;font-family:'Pinyon Script',cursive;font-size:20px;color:rgba(194,24,91,.15)}
+.chap-num{font-family:'Caveat',cursive;font-size:13px;letter-spacing:2px;color:#c2185b;opacity:.45;margin-bottom:10px}
+.chap-title{font-family:'Fraunces',serif;font-weight:300;font-style:italic;font-size:clamp(22px,3.2vw,32px);line-height:1.2;color:#2a1a20;margin-bottom:12px}
+.chap-body{font-size:13.5px;line-height:1.8;color:#7a6a70;font-weight:300}
+.promises{padding:60px 0 80px}
+.promises .section-tag{font-family:'Caveat',cursive;font-size:14px;color:#b08a95;margin-bottom:32px;transform:rotate(1deg);display:inline-block}
+.promise-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+.promise-card{background:rgba(255,255,255,.42);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.45);padding:24px 20px;position:relative;transition:transform .3s}
+.promise-card:hover{transform:translateY(-3px) rotate(0deg) !important}
+.promise-card:nth-child(1){grid-column:1/7;border-radius:14px 3px 14px 3px;transform:rotate(-.8deg)}
+.promise-card:nth-child(2){grid-column:7/13;border-radius:3px 14px 3px 14px;transform:rotate(.6deg);margin-top:20px}
+.promise-card:nth-child(3){grid-column:1/5;border-radius:3px 14px 14px 3px;transform:rotate(.5deg)}
+.promise-card:nth-child(4){grid-column:5/13;border-radius:14px 3px 3px 14px;transform:rotate(-.4deg);margin-top:12px}
+.promise-card .p-icon{font-size:22px;margin-bottom:10px;display:block}
+.promise-card .p-title{font-family:'Fraunces',serif;font-weight:300;font-style:italic;font-size:17px;color:#2a1a20;margin-bottom:6px}
+.promise-card .p-text{font-size:12.5px;line-height:1.7;color:#8a7a80;font-weight:300}
+.letter-section{padding:80px 0 100px}
+.letter-card{background:rgba(255,255,255,.48);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.5);border-radius:3px 18px 3px 18px;padding:42px 36px;max-width:520px;margin:0 auto;transform:rotate(-.5deg);position:relative}
+.letter-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(194,24,91,.15),transparent)}
+.letter-card .salutation{font-family:'Pinyon Script',cursive;font-size:28px;color:#c2185b;margin-bottom:18px}
+.letter-card .l-body{font-family:'Cormorant Garamond',serif;font-size:15px;font-style:italic;line-height:1.85;color:#5a4a50;margin-bottom:16px}
+.letter-card .signature{font-family:'Pinyon Script',cursive;font-size:24px;color:#c2185b;text-align:right;margin-top:24px}
+footer{text-align:center;padding:40px 0 60px;font-family:'Caveat',cursive;font-size:13px;color:#b08a95;opacity:.6}
+/* ========== 移动端 ========== */
+@media(max-width:640px){
+ nav{padding:11px 16px}
+ .nav-logo{width:24px;height:24px}
+ .nav-brand{font-size:10.5px;letter-spacing:1.2px}
+ .nav-special{font-size:17px}
+ .nav-special::before{font-size:10px}
+ .chapter-1,.chapter-2{grid-template-columns:1fr;gap:20px}
+ .chapter-1 .text{padding-right:0}
+ .chapter-2 .visual{margin-right:0}
+ .promise-card:nth-child(1),.promise-card:nth-child(2),.promise-card:nth-child(3),.promise-card:nth-child(4){grid-column:1/-1;margin-top:0}
+ .letter-card{padding:34px 24px}
+}
+@media(max-width:480px){
+ #view-signin .top{padding:14px 18px}
+ #view-signin .stage{padding:16px 16px 40px}
+ #view-signin .auth-card{padding:32px 18px 28px 52px}
+ #view-signin .auth-card::after{left:38px}
+ #view-signin .auth-lines{left:44px;right:8px}
+ #view-signin .auth-sal{font-size:22px}
+ #view-signin .login-btn{padding:13px;font-size:15px}
+ .fullscreen-prompt{padding:20px}
+}
+</style>
+</head>
+<body class="mode-signin">
+<div class="heart-rain" id="heartRain"></div>
+<!-- ===================== 视图 A：登录 ===================== -->
+<section id="view-signin">
+<div class="top">
+<img class="logo" src="https://www.meierstudios.com/forweb.ico" alt="" onerror="this.style.display='none'">
+<span class="brand">Meier Studios</span>
+<span class="special">Special</span>
+</div>
+<div class="stage">
+<span class="tag">a meier studios special presentation</span>
+<h1>Welcome back,<span class="script">my love</span></h1>
+<p class="sub">A secret only the two of us know ♥</p>
+<form class="auth-card" id="loginForm" autocomplete="off" novalidate>
+<div class="auth-lines"></div>
+<div class="auth-sal">To enter our world…</div>
+<div class="field">
+<label>Account</label>
+<input type="text" id="username" placeholder="Enter your account">
+</div>
+<div class="field">
+<label>Password</label>
+<div class="pw-wrap">
+<input type="password" id="password" placeholder="Enter your password">
+<button type="button" class="eye" id="eyeBtn" title="Show password">♡</button>
+</div>
+</div>
+<button type="submit" class="login-btn" id="loginBtn">ENTER ♥</button>
+<div class="err" id="errMsg"></div>
+<div class="auth-deco">♥</div>
+</form>
+</div>
+<div class="foot">made with love · meier studios special</div>
+</section>
+<!-- ===================== 视图 B：主站 ===================== -->
+<section id="view-us">
+<nav>
+<div class="nav-left">
+<img class="nav-logo" src="https://www.meierstudios.com/forweb.ico" alt="Meier Studios" onerror="this.style.display='none'">
+<span class="nav-brand">Meier Studios</span>
+<span class="nav-special">Special</span>
+</div>
+<button class="lang-btn" id="langBtn" title="Switch language" aria-label="Switch language">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+<circle cx="12" cy="12" r="9"/>
+<ellipse cx="12" cy="12" rx="4.2" ry="9"/>
+<line x1="3" y1="12" x2="21" y2="12"/>
+<line x1="4.7" y1="7.4" x2="19.3" y2="7.4"/>
+<line x1="4.7" y1="16.6" x2="19.3" y2="16.6"/>
+</svg>
+</button>
+<div class="lang-menu" id="langMenu">
+<button onclick="switchLang('en')">English</button>
+<button onclick="switchLang('fr')">Français</button>
+<button onclick="switchLang('zh')">中文</button>
+</div>
+</nav>
+<div class="content">
+<section class="hero reveal">
+<span class="tag" data-i18n="heroTag">a meier studios special presentation</span>
+<h1>
+<span data-i18n="heroLine1">We are together.</span>
+<span class="script" data-i18n="heroLine2">Forever.</span>
+</h1>
+<p class="lead" data-i18n="heroLead">Not a question. Not a beginning. A statement — already true, already ours.</p>
+<p class="handnote" data-i18n="heroNote">♥ written in starlight</p>
+<div class="scroll-hint"><span class="s-txt">SCROLL</span><div class="line"></div></div>
+</section>
+<section class="quote-section reveal">
+<blockquote data-i18n="quote">"We don't fall in love. We rise into it — together, already whole."</blockquote>
+<p class="attr" data-i18n="quoteAttr">— Us, always</p>
+</section>
+<section class="chapters">
+<span class="section-tag reveal" data-i18n="chaptersTag">chapters of us</span>
+<div class="chapter-1 reveal">
+<div class="text">
+<div class="chap-num" data-i18n="c1num">CHAPTER I</div>
+<h2 class="chap-title" data-i18n="c1title">The Moment</h2>
+<p class="chap-body" data-i18n="c1body">A quiet ordinary moment. You smiled, and the world rearranged itself.</p>
+</div>
+<div class="visual">
+<div class="paper-lines"></div>
+<div class="paper-date" data-i18n="c1date">09 · 10</div>
+<div class="paper-desc" data-i18n="c1desc">Where everything began</div>
+<div class="paper-deco">♥</div>
+</div>
+</div>
+<div class="chapter-2 reveal">
+<div class="visual">
+<div class="paper-lines"></div>
+<div class="paper-date" data-i18n="c2date">10 · 18</div>
+<div class="paper-desc" data-i18n="c2desc">We became we</div>
+<div class="paper-deco">~</div>
+</div>
+<div class="text">
+<div class="chap-num" data-i18n="c2num">CHAPTER II</div>
+<h2 class="chap-title" data-i18n="c2title">Becoming Us</h2>
+<p class="chap-body" data-i18n="c2body">No ceremony. No announcement. Just two people who simply knew.</p>
+</div>
+</div>
+<div class="chapter-3 reveal">
+<div class="chap-num" data-i18n="c3num">CHAPTER III</div>
+<h2 class="chap-title" data-i18n="c3title">Today &amp; Every Day After</h2>
+<p class="chap-body" data-i18n="c3body">Not a chapter that ends. A chapter that expands — into every sunrise, every shared silence, every quiet moment of knowing: this is forever.</p>
+</div>
+</section>
+<section class="promises">
+<span class="section-tag reveal" data-i18n="promisesTag">our promises</span>
+<div class="promise-grid reveal">
+<div class="promise-card">
+<span class="p-icon">☽</span>
+<h3 class="p-title" data-i18n="p1title">To stay</h3>
+<p class="p-text" data-i18n="p1text">Not because it's easy, but because it's you.</p>
+</div>
+<div class="promise-card">
+<span class="p-icon">✦</span>
+<h3 class="p-title" data-i18n="p2title">To listen</h3>
+<p class="p-text" data-i18n="p2text">Even when the words are hard to say.</p>
+</div>
+<div class="promise-card">
+<span class="p-icon">☀</span>
+<h3 class="p-title" data-i18n="p3title">To grow</h3>
+<p class="p-text" data-i18n="p3text">Side by side, never apart.</p>
+</div>
+<div class="promise-card">
+<span class="p-icon">♡</span>
+<h3 class="p-title" data-i18n="p4title">To choose you</h3>
+<p class="p-text" data-i18n="p4text">Again and again, for all my days.</p>
+</div>
+</div>
+</section>
+<section class="letter-section reveal">
+<div class="letter-card">
+<div class="salutation" data-i18n="letterSal">My Dearest,</div>
+<p class="l-body" data-i18n="letter1">Some people spend their whole lives looking for what we found without searching.</p>
+<p class="l-body" data-i18n="letter2">I don't need grand declarations or perfect moments. I just need you — exactly as you are, exactly as we are.</p>
+<p class="l-body" data-i18n="letter3">We are already together. And together is where I'll stay.</p>
+<div class="signature" data-i18n="letterSig">Forever yours</div>
+</div>
+</section>
+<footer class="reveal" data-i18n="footer">made with love · meier studios special</footer>
+</div>
+</section>
+<!-- 欢迎遮罩 -->
+<div class="overlay" id="overlay">
+<div class="big">Welcome home ♥</div>
+<div class="txt">Opening our world…</div>
+</div>
+<!-- 全屏错误提示 -->
+<div class="fullscreen-prompt" id="fullscreenPrompt">
+<div class="inner">
+<div class="ico">♥</div>
+<h2>
+ We apologize to inform you, this website may not be open to you. Please go find someone who loves you to continue.
+</h2>
+<button type="button" id="promptClose">I UNDERSTAND</button>
+</div>
+</div>
+<script>
+/* ============ 账号（Base64 存放，源码不直接明文展示） ============ */
+function getCredential() {
+  const nameKey = "TG92ZSBVIEZvcmV2ZXI=";
+  const passKey = "MjAyNjEwMTg=";
+  return {
+    user: atob(nameKey),
+    pass: atob(passKey)
+  };
+}
+
+/* ============ 爱心雨 ============ */
+(function(){
+ const container = document.getElementById('heartRain');
+ const symbols = ['♥','♡','❤','💕','✨'];
+ for(let i=0;i<40;i++){
+ const h = document.createElement('div');
+ h.className = 'rain-heart';
+ h.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+ h.style.left = Math.random()*100+'%';
+ h.style.fontSize = (8+Math.random()*14)+'px';
+ h.style.color = ['#c2185b','#e91e63','#f48fb1','#ff80ab'][Math.floor(Math.random()*4)];
+ h.style.setProperty('--ho',(0.3+Math.random()*0.4).toFixed(2));
+ h.style.setProperty('--hr',(Math.random()*720-360)+'deg');
+ h.style.setProperty('--hs',(0.4+Math.random()*0.5).toFixed(2));
+ h.style.animationDuration = (8+Math.random()*10)+'s';
+ h.style.animationDelay = (Math.random()*15)+'s';
+ container.appendChild(h);
+ }
+})();
+/* ============ 视图切换（页内切换，不跳转、不会 404）============ */
+const io = new IntersectionObserver(entries=>{
+ entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('visible'); });
+},{threshold:0.1});
+function setMode(mode){
+ const signin = (mode === 'signin');
+ document.body.classList.toggle('mode-signin', signin);
+ document.body.classList.toggle('mode-us', !signin);
+ if(!signin){
+ document.querySelectorAll('.reveal').forEach(el=>{
+ if(!el.dataset.observed){ el.dataset.observed = '1'; io.observe(el); }
+ });
+ window.scrollTo(0,0);
+ }
+}
+setMode(location.hash === '#/us' ? 'us' : 'signin');
+/* ============ 密码显隐 ============ */
+const eyeBtn = document.getElementById('eyeBtn');
+const pwInput = document.getElementById('password');
+eyeBtn.addEventListener('click', () => {
+ const show = pwInput.type === 'password';
+ pwInput.type = show ? 'text' : 'password';
+ eyeBtn.textContent = show ? '♥' : '♡';
+});
+/* ============ 点击空白炸爱心 ============ */
+function burst(x, y, count){
+ const hearts = ['♥','❤','💕'];
+ for(let i=0;i<count;i++){
+ const h = document.createElement('div');
+ h.style.cssText = 'position:fixed;pointer-events:none;z-index:9999;left:'+x+'px;top:'+y+'px;font-size:'+(14+Math.random()*12)+'px;color:#c2185b;opacity:1;transition:all .8s cubic-bezier(.22,1,.36,1);';
+ h.textContent = hearts[Math.floor(Math.random()*3)];
+ document.body.appendChild(h);
+ const angle = (Math.PI*2/count)*i + (Math.random()-.5)*.5;
+ const dist = 40+Math.random()*60;
+ requestAnimationFrame(()=>{
+ h.style.transform = 'translate('+Math.cos(angle)*dist+'px,'+(Math.sin(angle)*dist-20)+'px) scale(.2) rotate('+(Math.random()-.5)*90+'deg)';
+ h.style.opacity = '0';
+ });
+ setTimeout(()=>h.remove(),850);
+ }
+}
+document.addEventListener('click', e => {
+ if(e.target.closest('form, button, input, nav, .top, .fullscreen-prompt, .lang-menu')) return;
+ burst(e.clientX, e.clientY, 5);
+});
+/* ============ 登录逻辑 ============ */
+const form = document.getElementById('loginForm');
+const card = document.querySelector('#view-signin .auth-card');
+const errMsg = document.getElementById('errMsg');
+const userInput = document.getElementById('username');
+const fullscreenPrompt = document.getElementById('fullscreenPrompt');
+const promptClose = document.getElementById('promptClose');
+let locked = false;
+promptClose.addEventListener('click', () => {
+ fullscreenPrompt.classList.remove('show');
+ pwInput.value = '';
+ pwInput.type = 'password';
+ eyeBtn.textContent = '♡';
+ userInput.focus();
+});
+function handleLogin(){
+ if(locked) return;
+ const u = userInput.value.trim();
+ const p = pwInput.value.trim();
+ const cred = getCredential();
+ if (u === cred.user && p === cred.pass) {
+ errMsg.textContent = '';
+ locked = true;
+ try{ sessionStorage.setItem('us_logged_in','1'); }catch(err){}
+ const rect = card.getBoundingClientRect();
+ burst(rect.left + rect.width/2, rect.top + rect.height/2, 14);
+ document.getElementById('overlay').classList.add('show');
+ setTimeout(()=>{
+ document.getElementById('overlay').classList.remove('show');
+ setMode('us');
+ try{ history.replaceState(null,'','#/us'); }catch(err){ location.hash = '#/us'; }
+ }, 1500);
+ return;
+ }
+ card.classList.remove('shake');
+ void card.offsetWidth;
+ card.classList.add('shake');
+ errMsg.textContent = '♥ Wrong account or password';
+ fullscreenPrompt.classList.add('show');
+}
+form.addEventListener('submit', e => {
+ e.preventDefault();
+ handleLogin();
+});
+/* ============ 语言切换 ============ */
+const translations = {
+ en: {
+ heroTag: 'a meier studios special presentation',
+ heroLine1: 'We are together.', heroLine2: 'Forever.',
+ heroLead: 'Not a question. Not a beginning. A statement — already true, already ours.',
+ heroNote: '♥ written in starlight',
+ quote: '"We don\'t fall in love. We rise into it — together, already whole."',
+ quoteAttr: '— Us, always',
+ chaptersTag: 'chapters of us',
+ c1num: 'CHAPTER I', c1title: 'The Moment', c1body: 'A quiet ordinary moment. You smiled, and the world rearranged itself.',
+ c1date: '09 · 10', c1desc: 'Where everything began',
+ c2num: 'CHAPTER II', c2title: 'Becoming Us', c2body: 'No ceremony. No announcement. Just two people who simply knew.',
+ c2date: '10 · 18', c2desc: 'We became we',
+ c3num: 'CHAPTER III', c3title: 'Today & Every Day After', c3body: 'Not a chapter that ends. A chapter that expands — into every sunrise, every shared silence, every quiet moment of knowing: this is forever.',
+ promisesTag: 'our promises',
+ p1title: 'To stay', p1text: 'Not because it\'s easy, but because it\'s you.',
+ p2title: 'To listen', p2text: 'Even when the words are hard to say.',
+ p3title: 'To grow', p3text: 'Side by side, never apart.',
+ p4title: 'To choose you', p4text: 'Again and again, for all my days.',
+ letterSal: 'My Dearest,',
+ letter1: 'Some people spend their whole lives looking for what we found without searching.',
+ letter2: 'I don\'t need grand declarations or perfect moments. I just need you — exactly as you are, exactly as we are.',
+ letter3: 'We are already together. And together is where I\'ll stay.',
+ letterSig: 'Forever yours',
+ footer: 'made with love · meier studios special'
+ },
+ fr: {
+ heroTag: 'une présentation spéciale meier studios',
+ heroLine1: 'Nous sommes ensemble.', heroLine2: 'Pour toujours.',
+ heroLead: 'Pas une question. Pas un début. Une déclaration — déjà vraie, déjà nôtre.',
+ heroNote: '♥ écrit dans la lumière des étoiles',
+ quote: '"Nous ne tombons pas amoureux. Nous y montons — ensemble, déjà entiers."',
+ quoteAttr: '— Nous, toujours',
+ chaptersTag: 'nos chapitres',
+ c1num: 'CHAPITRE I', c1title: 'Le Moment', c1body: 'Un moment calme et ordinaire. Tu as souri, et le monde s\'est réorganisé.',
+ c1date: '09 · 10', c1desc: 'Là où tout a commencé',
+ c2num: 'CHAPITRE II', c2title: 'Devenir Nous', c2body: 'Pas de cérémonie. Pas d\'annonce. Juste deux personnes qui savaient simplement.',
+ c2date: '10 · 18', c2desc: 'Nous sommes devenus nous',
+ c3num: 'CHAPITRE III', c3title: 'Aujourd\'hui et Toujours', c3body: 'Un chapitre qui ne se termine pas. Un chapitre qui s\'étend — dans chaque lever de soleil, chaque silence partagé, chaque instant de certitude : c\'est pour toujours.',
+ promisesTag: 'nos promesses',
+ p1title: 'Rester', p1text: 'Pas parce que c\'est facile, mais parce que c\'est toi.',
+ p2title: 'Écouter', p2text: 'Même quand les mots sont difficiles à dire.',
+ p3title: 'Grandir', p3text: 'Côte à côte, jamais séparés.',
+ p4title: 'Te choisir', p4text: 'Encore et encore, pour tous mes jours.',
+ letterSal: 'Mon Bien-Aimé,',
+ letter1: 'Certains passent leur vie à chercher ce que nous avons trouvé sans chercher.',
+ letter2: 'Je n\'ai pas besoin de déclarations grandioses ni de moments parfaits. J\'ai juste besoin de toi — exactement comme tu es, exactement comme nous sommes.',
+ letter3: 'Nous sommes déjà ensemble. Et ensemble est l\'endroit où je resterai.',
+ letterSig: 'À toi pour toujours',
+ footer: 'fait avec amour · meier studios spécial'
+ },
+ zh: {
+ heroTag: 'meier studios 特别呈现',
+ heroLine1: '我们已经在一起了。', heroLine2: '一辈子。',
+ heroLead: '不是提问，不是开始。是宣告——已经是事实，已经属于我们。',
+ heroNote: '♥ 写在星光里',
+ quote: '"爱不是坠落，是升腾——我们一起，本就完整。"',
+ quoteAttr: '— 我们，永远',
+ chaptersTag: '我们的篇章',
+ c1num: '第一章', c1title: '那一刻', c1body: '一个安静平凡的时刻。你笑了，世界重新排列。',
+ c1date: '09 · 10', c1desc: '一切开始的地方',
+ c2num: '第二章', c2title: '成为我们', c2body: '没有仪式，没有宣告。只是两个人，心照不宣地懂了。',
+ c2date: '10 · 18', c2desc: '我们成为了我们',
+ c3num: '第三章', c3title: '今天与每一个明天', c3body: '这不是一个会结束的篇章。它在每个日出里延展，在每次默契的沉默里延展，在每个笃定的瞬间里延展：一辈子。',
+ promisesTag: '我们的承诺',
+ p1title: '留在身边', p1text: '不是因为容易，而是因为是你。',
+ p2title: '用心倾听', p2text: '哪怕那些话难以说出口。',
+ p3title: '一起成长', p3text: '并肩而行，永不分开。',
+ p4title: '选择你', p4text: '一遍又一遍，直到所有时光尽头。',
+ letterSal: '亲爱的你，',
+ letter1: '有些人用尽一生去寻找，而我们无需寻找就找到了彼此。',
+ letter2: '我不需要宏大的誓言，也不需要完美的瞬间。我只需要你——本来的样子，我们本来的样子。',
+ letter3: '我们已经在一起了。而在一起的地方，就是我会永远停留的地方。',
+ letterSig: '永远属于你的',
+ footer: '用爱制作 · meier studios special'
+ }
+};
+function switchLang(lang){
+ const t = translations[lang];
+ if(!t) return;
+ document.querySelectorAll('[data-i18n]').forEach(el=>{
+ const key = el.getAttribute('data-i18n');
+ if(t[key]) el.textContent = t[key];
+ });
+ document.getElementById('langMenu').classList.remove('show');
+}
+document.getElementById('langBtn').addEventListener('click', e=>{
+ e.stopPropagation();
+ document.getElementById('langMenu').classList.toggle('show');
+});
+document.addEventListener('click', e=>{
+ if(!e.target.closest('#langMenu') && !e.target.closest('#langBtn')){
+ document.getElementById('langMenu').classList.remove('show');
+ }
+});
+</script>
+</body>
+</html>
