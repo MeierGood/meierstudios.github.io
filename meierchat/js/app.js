@@ -278,7 +278,7 @@ const SVG = {
     '<path d="M12 3.4l1.9 5.1 5.1 1.9-5.1 1.9L12 17.4l-1.9-5.1L5 10.4l5.1-1.9z"/><path d="M18.3 16.2l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
   back: '<path d="M14.6 5.4L8 12l6.6 6.6"/>',
   comment:
-    '<path d="M20.4 11.7a8.4 8.4 0 0 1-8.4 8.4H7.4L3.6 22v-5.1a8.4 8.4 0 1 1 16.8-5.2z"/>',
+    '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
   heart:
     '<path d="M12 20.2l-1.1-1C6.3 15 3.7 12.6 3.7 9.5A4.5 4.5 0 0 1 8.2 5c1.5 0 3 .8 3.8 2 .8-1.2 2.3-2 3.8-2a4.5 4.5 0 0 1 4.5 4.5c0 3.1-2.6 5.5-7.2 9.7z"/>',
   video:
@@ -288,7 +288,7 @@ const SVG = {
   close: '<path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6"/>',
   search: '<circle cx="11" cy="11" r="6.4"/><path d="M15.8 15.8L20.4 20.4"/>',
   repost:
-    '<path d="M7 4.6L3.6 8l3.4 3.4"/><path d="M3.6 8h11.2a4.2 4.2 0 0 1 4.2 4.2v1.2"/><path d="M17 19.4l3.4-3.4-3.4-3.4"/><path d="M20.4 16H9.2A4.2 4.2 0 0 1 5 11.8v-1.2"/>',
+    '<path d="M3.6 9.2a4.4 4.4 0 0 1 4.4-4.4h9.6"/><path d="M14.9 2.4l2.9 2.4-2.9 2.4"/><path d="M20.4 14.8a4.4 4.4 0 0 1-4.4 4.4H6.4"/><path d="M9.1 21.6l-2.9-2.4 2.9-2.4"/>',
   share:
     '<path d="M12 15.6V4.4"/><path d="M8.2 8.2L12 4.4l3.8 3.8"/><path d="M5 13.6v4.2A2.2 2.2 0 0 0 7.2 20h9.6a2.2 2.2 0 0 0 2.2-2.2v-4.2"/>',
   door: '<rect x="5" y="3.4" width="14" height="17.2" rx="2.4"/><path d="M14.6 12.2v.01"/>',
@@ -318,7 +318,7 @@ const SVG = {
   note:
     '<path d="M6 3.8h9.2L19 7.6v12.6H6z"/><path d="M9 9h6M9 12.4h6M9 15.8h4"/>',
   verified:
-    '<circle cx="12" cy="12" r="11" fill="#1d9bf0"/><path d="M6.8 12.3l3.4 3.4 7-7.2" stroke="#fff" stroke-width="2.2"/>',
+    '<circle cx="12" cy="12" r="10.6" fill="#1d9bf0" stroke="none"/><path d="M7.4 12.3l3.2 3.2 6.1-6.4" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   badge:
     '<circle cx="12" cy="12" r="8.6"/><path d="M8.4 12.2l2.4 2.4 4.8-4.9"/>',
 };
@@ -478,6 +478,7 @@ const state = {
   friends: [],
   groups: [],
   following: [],
+  remarks: {},
   friendRequests: { incoming: [], outgoing: [] },
   friendRequestCount: 0,
   active: null,
@@ -625,8 +626,12 @@ function daysTogether(startDate) {
   return Math.max(1, Math.floor((today - start) / 86400000) + 1);
 }
 
+/** 好友备注：本地缓存当前用户给每个好友设置的备注 */
+const remarkOf = (id) => (id && state.remarks ? state.remarks[id] || '' : '');
+
 function applySession(data) {
   state.me = data.user;
+  if (data.remarks) state.remarks = data.remarks;
   if (Array.isArray(data.friends)) state.friends = data.friends;
   if (Array.isArray(data.groups)) state.groups = data.groups;
   if (Array.isArray(data.following)) state.following = data.following;
@@ -1123,7 +1128,7 @@ function friendRow(friend) {
       h(
         'div',
         { class: 'friend-top' },
-        h('span', { class: 'friend-name-line' }, h('b', { class: 'friend-name', text: friend.user?.nickname || '好友' }), friend.user?.verified ? verifiedBadge(13) : null),
+        h('span', { class: 'friend-name-line' }, h('b', { class: 'friend-name', text: remarkOf(friend.user?.id) || friend.user?.nickname || '好友' }), friend.user?.verified ? verifiedBadge(13) : null),
         h('span', { class: 'friend-time', text: last ? shortTime(last.createdAt) : '' }),
       ),
       h('p', { class: 'friend-preview', text: messagePreview(friend) }),
@@ -1503,7 +1508,12 @@ function chatScreen() {
   stopSpace();
   const group = state.group;
 
-  const name = h('span', { class: 'name', text: group ? group.name : state.partner?.nickname || '好友' });
+  const name = h('span', {
+    class: 'name',
+    text: group
+      ? group.name
+      : remarkOf(state.partner?.id) || state.partner?.nickname || '好友',
+  });
   const status = h('span', { class: 'status' });
   const list = h('div', { class: 'list' });
   const input = h('input', { type: 'text', placeholder: t('messagePlaceholder'), autocomplete: 'off', enterkeyhint: 'send' });
@@ -2285,6 +2295,7 @@ function spaceScreen(owner, opts = {}) {
   let detailTimer = 0;
   let replyTarget = null;
   let draftVisibility = 'public';
+  let draftQuote = null;
   let draftMedia = [];
   let uploading = false;
   let firstLoad = true;
@@ -2343,7 +2354,7 @@ function spaceScreen(owner, opts = {}) {
           await runTranslate(post);
         },
       },
-      h('span', { class: 'act-icon', html: svg('translate', 18, 1.7) }),
+      h('span', { class: 'act-icon', html: svg('translate', 20, 1.7) }),
     );
   };
 
@@ -2641,17 +2652,9 @@ function spaceScreen(owner, opts = {}) {
     const isMe = profileUser.id === me?.id;
     const followed = (state.following || []).some((u) => u.id === profileUser.id);
     const stats = profileStats || {};
-    // 操作按钮放在资料行右侧，和「发布」按钮保持同一套尺寸规范
+    // 自己的主页不再放「改昵称 / 改 @名称」入口，统一收到侧边汉堡菜单里
     const profileAction = isMe
-      ? h('button', {
-          class: 'mp-edit',
-          type: 'button',
-          text: t('editHandle'),
-          onclick: () => editHandleSheet(() => {
-            paintProfile();
-            load(true);
-          }),
-        })
+      ? null
       : h('button', {
           class: `follow-btn${followed ? ' on' : ''}`,
           type: 'button',
@@ -2672,7 +2675,8 @@ function spaceScreen(owner, opts = {}) {
             }
           },
         });
-    profileCard.replaceChildren(
+    // 注意：null 传给 replaceChildren 会变成字面量 "null"，这里先过滤
+    const profileRows = [
       h(
         'div',
         { class: 'mp-top' },
@@ -2739,28 +2743,15 @@ function spaceScreen(owner, opts = {}) {
             }),
           )
         : null,
-      isMe && !profileUser.meierNickname
-        ? h('button', {
-            class: 'mp-nick-hint',
-            type: 'button',
-            text: t('addMeierNickname'),
-            onclick: () =>
-              editMeierNicknameSheet((name) => {
-                state.me.meierNickname = name;
-                profileUser.meierNickname = name;
-                paintProfile();
-                load(true);
-              }),
-          })
-        : null,
-    );
+    ];
+    profileCard.replaceChildren(...profileRows.filter(Boolean));
   };
 
   const textarea = h('textarea', {
     class: 'post-input',
     rows: 1,
     maxlength: 500,
-    placeholder: t('composerPlaceholder'),
+    placeholder: '通过Meier时刻看见世界',
   });
   const publishBtn = h('button', { class: 'publish', type: 'button', text: t('publish'), disabled: true });
   const preview = h('div', { class: 'composer-preview', hidden: true });
@@ -2824,45 +2815,103 @@ function spaceScreen(owner, opts = {}) {
     });
   };
 
-  visibilityBtn.addEventListener('click', () =>
-    pickVisibility(draftVisibility, (value) => {
-      draftVisibility = value;
-      syncVisibilityBtn();
-    }),
-  );
+  /** 引用预览：发帖页顶部显示被引用的原帖 */
+  const quoteBox = h('div', { class: 'composer-quote', hidden: true });
 
-  const composer = h(
-    'div',
-    { class: 'composer-card' },
-    avatarControl(state.me?.avatar, 44),
-    h(
-      'div',
-      { class: 'composer-main' },
-      textarea,
-      preview,
+  const paintQuote = () => {
+    if (!draftQuote) {
+      quoteBox.hidden = true;
+      quoteBox.replaceChildren();
+      return;
+    }
+    quoteBox.hidden = false;
+    quoteBox.replaceChildren(
       h(
         'div',
-        { class: 'composer-tools' },
+        { class: 'cq-head' },
+        h('span', { class: 'cq-name', text: meierName(draftQuote.author) }),
         h('button', {
-          class: 'tool',
+          class: 'cq-close',
           type: 'button',
-          'aria-label': '加图片',
-          html: svg('image', 20, 1.7),
-          onclick: () => imagePicker.click(),
+          'aria-label': '取消引用',
+          html: svg('close', 16, 2),
+          onclick: () => {
+            draftQuote = null;
+            paintQuote();
+            syncPublish();
+          },
         }),
-        h('button', {
-          class: 'tool',
-          type: 'button',
-          'aria-label': '加文件',
-          html: svg('doc', 20, 1.7),
-          onclick: () => filePicker.click(),
-        }),
-        visibilityBtn,
-        publishBtn,
       ),
-      imagePicker,
-      filePicker,
+      h('p', { class: 'cq-text', text: draftQuote.text || '（图片动态）' }),
+    );
+  };
+
+  /** 「谁可以看」内联面板：只在发帖页里展开，不弹到别的页面 */
+  const visInline = h('div', { class: 'vis-inline', hidden: true });
+
+  const paintVisInline = () => {
+    visInline.replaceChildren(
+      ...Object.entries(VISIBILITY_META).map(([value, meta]) => {
+        const on = value === draftVisibility;
+        return h(
+          'button',
+          {
+            class: `vis-inline-row${on ? ' on' : ''}`,
+            type: 'button',
+            onclick: () => {
+              draftVisibility = value;
+              syncVisibilityBtn();
+              paintVisInline();
+              visInline.hidden = true;
+            },
+          },
+          h('span', { class: 'vis-option-ico', html: svg(meta.icon, 20, 1.7) }),
+          h(
+            'span',
+            { class: 'vis-option-main' },
+            h('b', { text: t(meta.nameKey) }),
+            h('span', { text: t(meta.descKey) }),
+          ),
+          on ? h('span', { class: 'vis-option-check', html: svg('check', 16, 2.2) }) : null,
+        );
+      }),
+    );
+  };
+
+  visibilityBtn.addEventListener('click', () => {
+    paintVisInline();
+    visInline.hidden = !visInline.hidden;
+  });
+
+  /** 全屏发帖页主体：媒体按钮在上、输入框在下，不展示头像 */
+  const composer = h(
+    'div',
+    { class: 'composer-page' },
+    h(
+      'div',
+      { class: 'composer-media-bar' },
+      h('button', {
+        class: 'tool',
+        type: 'button',
+        'aria-label': '加图片',
+        html: svg('image', 20, 1.7),
+        onclick: () => imagePicker.click(),
+      }),
+      h('button', {
+        class: 'tool',
+        type: 'button',
+        'aria-label': '加视频或文件',
+        html: svg('video', 20, 1.7),
+        onclick: () => filePicker.click(),
+      }),
+      visibilityBtn,
     ),
+    visInline,
+    quoteBox,
+    textarea,
+    preview,
+    imagePicker,
+    filePicker,
   );
 
   /* ------------------------- 评论输入（含 @提及） ------------------------- */
@@ -3081,7 +3130,49 @@ function spaceScreen(owner, opts = {}) {
     }, 150);
   });
 
-  listScroll.append(switcher, profileCard, composer, feed);
+  /** 全屏发帖页：右下角悬浮加号唤起，左上角取消、右上角发布 */
+  let composerScreen = null;
+
+  const closeComposer = () => {
+    if (!composerScreen) return;
+    composerScreen.remove();
+    composerScreen = null;
+    composer.remove();
+    draftQuote = null;
+    paintQuote();
+  };
+
+  const openComposer = (quote = null) => {
+    if (composerScreen) return;
+    draftQuote = quote || null;
+    textarea.value = '';
+    draftMedia = [];
+    paintPreview();
+    paintQuote();
+    syncPublish();
+    composerScreen = h(
+      'div',
+      { class: 'composer-screen' },
+      h(
+        'header',
+        { class: 'composer-bar' },
+        h('button', {
+          class: 'composer-cancel',
+          type: 'button',
+          text: '取消',
+          onclick: () => closeComposer(),
+        }),
+        publishBtn,
+      ),
+      h('div', { class: 'composer-body' }, composer),
+    );
+    document.body.append(composerScreen);
+    autoGrow();
+    // 手机上直接唤起键盘
+    setTimeout(() => textarea.focus({ preventScroll: true }), 180);
+  };
+
+  listScroll.append(switcher, profileCard, feed);
   const newPostsPill = h('button', {
     class: 'new-posts-pill',
     type: 'button',
@@ -3093,7 +3184,15 @@ function spaceScreen(owner, opts = {}) {
       load(true);
     },
   });
-  listView.append(newPostsPill, listScroll);
+  /** 右下角悬浮加号：浅色模式白球黑加号 */
+  const composerFab = h('button', {
+    class: 'composer-fab',
+    type: 'button',
+    'aria-label': '发动态',
+    html: svg('plus', 24, 2),
+    onclick: () => openComposer(),
+  });
+  listView.append(newPostsPill, listScroll, composerFab);
   detailScroll.append(detailBody);
   detailView.append(detailScroll, replyBar);
   searchResults.append(
@@ -3110,8 +3209,8 @@ function spaceScreen(owner, opts = {}) {
     publishBtn.disabled =
       busy ||
       draftMedia.some((m) => m.status === 'error') ||
-      (!textarea.value.trim() && !draftMedia.length);
-    publishBtn.textContent = busy ? t('uploading') : t('publish');
+      (!textarea.value.trim() && !draftMedia.length && !draftQuote);
+    publishBtn.textContent = busy ? '发布中' : '发布';
   };
 
   const autoGrow = () => {
@@ -3240,7 +3339,15 @@ function spaceScreen(owner, opts = {}) {
     if (!sure) return;
     try {
       await api.removePost(post.id);
+      // 立即从界面移除，避免等待重新渲染时还看到已删除的卡片
+      document
+        .querySelectorAll(`.post-card[data-post="${post.id}"]`)
+        .forEach((el) => el.remove());
       posts.delete(post.id);
+      // 主页同步：动态数减一，作者主页立即更新
+      if (profileStats && profileUser?.id === post.authorId) {
+        profileStats = { ...profileStats, posts: Math.max(0, Number(profileStats.posts || 0) - 1) };
+      }
       for (const [id, row] of [...posts.entries()]) {
         if (row.repostOf?.postId === post.id) posts.delete(id);
       }
@@ -3553,8 +3660,37 @@ function spaceScreen(owner, opts = {}) {
     return h(
       'span',
       { class: 'act vis-act static', title: label, 'aria-label': label },
-      h('span', { class: 'act-icon', html: svg(meta.icon, 17, 1.7) }),
+      h('span', { class: 'act-icon', html: svg(meta.icon, 20, 1.7) }),
     );
+  };
+
+  /** 详情页昵称右侧的关注按钮：信息流里不出现 */
+  const detailFollowBtn = (author) => {
+    if (!author?.id || author.id === me?.id) return null;
+    const followed = (state.following || []).some((u) => u.id === author.id);
+    return h('button', {
+      class: `follow-btn detail-follow${followed ? ' on' : ''}`,
+      type: 'button',
+      text: followed ? t('following') : t('follow'),
+      onclick: async (e) => {
+        e.stopPropagation();
+        const btn = e.currentTarget;
+        const current = (state.following || []).some((u) => u.id === author.id);
+        btn.disabled = true;
+        try {
+          if (current) await api.unfollow(author.id);
+          else await api.follow(author.id);
+          applyFollowing(author, !current);
+          const next = !current;
+          btn.classList.toggle('on', next);
+          btn.textContent = next ? t('following') : t('follow');
+        } catch (err) {
+          toast(err.message || '操作失败');
+        } finally {
+          btn.disabled = false;
+        }
+      },
+    });
   };
 
   const detailPost = (post) => {
@@ -3563,7 +3699,7 @@ function spaceScreen(owner, opts = {}) {
     const likeBtn = h(
       'button',
       { class: `act like${post.liked ? ' on' : ''}`, type: 'button', 'aria-label': '点赞' },
-      h('span', { class: 'act-icon', html: svg('heart', 19, 1.8) }),
+      h('span', { class: 'act-icon', html: svg('heart', 20, 1.7) }),
       likeCount,
     );
     likeBtn.addEventListener('click', () => actLike(post, likeBtn, likeCount));
@@ -3576,7 +3712,7 @@ function spaceScreen(owner, opts = {}) {
         'aria-label': '评论',
         onclick: () => replyEditor.focus(),
       },
-      h('span', { class: 'act-icon', html: svg('comment', 19, 1.8) }),
+      h('span', { class: 'act-icon', html: svg('comment', 20, 1.7) }),
       h('span', { class: 'count', text: post.comments.length ? String(post.comments.length) : '' }),
     );
 
@@ -3589,10 +3725,13 @@ function spaceScreen(owner, opts = {}) {
       {
         class: `act${post.reposted ? ' on' : ''}`,
         type: 'button',
-        'aria-label': '转发',
-        onclick: () => toggleRepost(post, repostBtn, repostCount),
+        'aria-label': '引用',
+        onclick: () => {
+          if (post.reposted) toggleRepost(post, repostBtn, repostCount);
+          else openComposer(post);
+        },
       },
-      h('span', { class: 'act-icon', html: svg('repost', 19, 1.8) }),
+      h('span', { class: 'act-icon', html: svg('repost', 20, 1.7) }),
       repostCount,
     );
 
@@ -3604,7 +3743,7 @@ function spaceScreen(owner, opts = {}) {
         'aria-label': '分享',
         onclick: () => sharePost(post),
       },
-      h('span', { class: 'act-icon', html: svg('share', 19, 1.8) }),
+      h('span', { class: 'act-icon', html: svg('share', 20, 1.7) }),
     );
 
     return h(
@@ -3624,7 +3763,7 @@ function spaceScreen(owner, opts = {}) {
               openProfile(post.author);
             },
           },
-          avatarControl(post.author?.avatar, 44, !!post.author?.verified),
+          avatarControl(post.author?.avatar, 44),
         ),
         h(
           'div',
@@ -3634,38 +3773,48 @@ function spaceScreen(owner, opts = {}) {
             { class: 'detail-line' },
             h('b', { class: 'detail-name', text: meierName(post.author) }),
             post.author?.verified ? verifiedBadge(15) : null,
+            mine ? h('span', { class: 'me-tag', text: '我' }) : null,
+            detailFollowBtn(post.author),
+          ),
+          h(
+            'div',
+            { class: 'detail-line detail-line-sub' },
             post.author?.handle
               ? h('span', { class: 'detail-handle', text: `@${post.author.handle}` })
               : null,
-            mine ? h('span', { class: 'me-tag', text: '我' }) : null,
-            h('span', { class: 'detail-sub', text: `· ${shortTime(post.createdAt)}` }),
+            h('span', { class: 'detail-sub', text: shortTime(post.createdAt) }),
           ),
         ),
       ),
+      post.repostMissing ? h('p', { class: 'detail-text', text: t('postUnavailable') }) : null,
+      post.text ? h('p', { class: 'detail-text', text: post.text }) : null,
+      !post.repostOf ? mediaBlock(post) : null,
       post.repostOf
         ? h(
             'div',
             { class: 'repost-body' },
+            h('span', { class: 'rb-avatar' }, avatarControl(post.repostOf.author?.avatar, 20)),
             h(
               'div',
-              { class: 'repost-head' },
-              h('b', { text: meierName(post.repostOf.author) }),
-              post.repostOf.author?.handle
-                ? h('span', { text: `@${post.repostOf.author.handle}` })
-                : null,
-              h('span', { text: shortTime(post.repostOf.createdAt) }),
+              { class: 'rb-main' },
+              h(
+                'div',
+                { class: 'repost-head' },
+                h('b', { text: meierName(post.repostOf.author) }),
+                post.repostOf.author?.handle
+                  ? h('span', { text: `@${post.repostOf.author.handle}` })
+                  : null,
+                h('span', { text: shortTime(post.repostOf.createdAt) }),
+              ),
+              post.repostOf.text ? h('p', { class: 'post-text', text: post.repostOf.text }) : null,
+              post.repostOf.media?.length ? mediaBlock(post.repostOf) : null,
+              h('div', {
+                class: 'repost-stats',
+                text: `${post.repostOf.commentCount || 0} 评论 · ${post.repostOf.likeCount || 0} 赞 · ${post.repostOf.repostCount || 0} 转发`,
+              }),
             ),
-            post.repostOf.text ? h('p', { class: 'post-text', text: post.repostOf.text }) : null,
-            post.repostOf.media?.length ? mediaBlock(post.repostOf) : null,
-            h('div', {
-              class: 'repost-stats',
-              text: `${post.repostOf.commentCount || 0} 评论 · ${post.repostOf.likeCount || 0} 赞 · ${post.repostOf.repostCount || 0} 转发`,
-            }),
           )
         : null,
-      post.repostMissing ? h('p', { class: 'detail-text', text: t('postUnavailable') }) : null,
-      post.text ? h('p', { class: 'detail-text', text: post.text }) : null,
-      !post.repostOf ? mediaBlock(post) : null,
       translationBlock(post),
       h(
         'div',
@@ -3685,13 +3834,12 @@ function spaceScreen(owner, opts = {}) {
         repostBtn,
         shareBtn,
         translateAction(post),
-        mine && !post.repostOf ? visibilityChip(post) : null,
         mine
           ? h('button', {
               class: 'act del',
               type: 'button',
               'aria-label': '删除',
-              html: svg('trash', 18, 1.7),
+              html: svg('trash', 20, 1.7),
               onclick: () => removePost(post),
             })
           : null,
@@ -3907,10 +4055,6 @@ function spaceScreen(owner, opts = {}) {
 
   /** 转发 / 取消转发：自己的动态不能转发 */
   const toggleRepost = async (post, btn, countEl) => {
-    if (!post.repostOf && post.authorId === me?.id) {
-      toast('不能转发自己的动态');
-      return;
-    }
     const targetId = post.repostOf?.postId || post.id;
     if (repostBusy.has(targetId)) return;
     repostBusy.add(targetId);
@@ -4008,7 +4152,7 @@ function spaceScreen(owner, opts = {}) {
     const likeBtn = h(
       'button',
       { class: `act like${post.liked ? ' on' : ''}`, type: 'button', 'aria-label': '点赞' },
-      h('span', { class: 'act-icon', html: svg('heart', 18, 1.8) }),
+      h('span', { class: 'act-icon', html: svg('heart', 20, 1.7) }),
       likeCount,
     );
     likeBtn.addEventListener('click', () => actLike(post, likeBtn, likeCount));
@@ -4024,7 +4168,7 @@ function spaceScreen(owner, opts = {}) {
           toggleReplies(post.id);
         },
       },
-      h('span', { class: 'act-icon', html: svg('comment', 18, 1.8) }),
+      h('span', { class: 'act-icon', html: svg('comment', 20, 1.7) }),
       h('span', { class: 'count', text: post.comments.length ? String(post.comments.length) : '' }),
     );
 
@@ -4037,13 +4181,14 @@ function spaceScreen(owner, opts = {}) {
       {
         class: `act${post.reposted ? ' on' : ''}`,
         type: 'button',
-        'aria-label': '转发',
+        'aria-label': '引用',
         onclick: (e) => {
           e.stopPropagation();
-          toggleRepost(post, repostBtn, repostCount);
+          if (post.reposted) toggleRepost(post, repostBtn, repostCount);
+          else openComposer(post);
         },
       },
-      h('span', { class: 'act-icon', html: svg('repost', 18, 1.8) }),
+      h('span', { class: 'act-icon', html: svg('repost', 20, 1.7) }),
       repostCount,
     );
 
@@ -4058,7 +4203,7 @@ function spaceScreen(owner, opts = {}) {
           sharePost(post);
         },
       },
-      h('span', { class: 'act-icon', html: svg('share', 18, 1.8) }),
+      h('span', { class: 'act-icon', html: svg('share', 20, 1.7) }),
     );
 
     const reportBtn = post.canReport
@@ -4073,7 +4218,7 @@ function spaceScreen(owner, opts = {}) {
               reportDialog(post);
             },
           },
-          h('span', { class: 'act-icon', html: svg('report', 18, 1.8) }),
+          h('span', { class: 'act-icon', html: svg('report', 20, 1.7) }),
         )
       : null;
 
@@ -4095,7 +4240,6 @@ function spaceScreen(owner, opts = {}) {
         'span',
         { class: 'pc-name-line' },
         h('b', { class: 'pc-name', text: meierName(post.author) }),
-        post.author?.verified ? verifiedBadge(14) : null,
         mine ? h('span', { class: 'me-tag', text: '我' }) : null,
         authorHandle ? h('span', { class: 'pc-handle', text: `@${authorHandle}` }) : null,
         h('span', { class: 'pc-time', text: `· ${feedTime(post.createdAt)}` }),
@@ -4116,7 +4260,7 @@ function spaceScreen(owner, opts = {}) {
             openProfile(post.author);
           },
         },
-        avatarControl(post.author?.avatar, 44, !!post.author?.verified),
+        avatarControl(post.author?.avatar, 40),
       ),
       h(
         'div',
@@ -4144,23 +4288,29 @@ function spaceScreen(owner, opts = {}) {
               { class: 'repost-label', text: t('repostedBy', { name: meierName(original.author) }) },
             )
           : null,
+        original && post.text ? postBody(post) : null,
         original
           ? h(
               'div',
               { class: 'repost-body' },
+              h('span', { class: 'rb-avatar' }, avatarControl(original.author?.avatar, 20)),
               h(
                 'div',
-                { class: 'repost-head' },
-                h('b', { text: meierName(original.author) }),
-                originalHandle ? h('span', { text: `@${originalHandle}` }) : null,
-                h('span', { text: feedTime(original.createdAt) }),
+                { class: 'rb-main' },
+                h(
+                  'div',
+                  { class: 'repost-head' },
+                  h('b', { text: meierName(original.author) }),
+                  originalHandle ? h('span', { text: `@${originalHandle}` }) : null,
+                  h('span', { text: feedTime(original.createdAt) }),
+                ),
+                original.text ? h('p', { class: 'post-text', text: original.text }) : null,
+                original.media?.length ? mediaGridEl(original.media) : null,
+                h('div', {
+                  class: 'repost-stats',
+                  text: `${original.commentCount || 0} 评论 · ${original.likeCount || 0} 赞 · ${original.repostCount || 0} 转发`,
+                }),
               ),
-              original.text ? h('p', { class: 'post-text', text: original.text }) : null,
-              original.media?.length ? mediaGridEl(original.media) : null,
-              h('div', {
-                class: 'repost-stats',
-                text: `${original.commentCount || 0} 评论 · ${original.likeCount || 0} 赞 · ${original.repostCount || 0} 转发`,
-              }),
             )
           : null,
         !original ? postBody(post) : null,
@@ -4175,13 +4325,12 @@ function spaceScreen(owner, opts = {}) {
           shareBtn,
           reportBtn,
           translateAction(post),
-          mine && !original ? visibilityChip(post) : null,
           mine
             ? h('button', {
                 class: 'act del',
                 type: 'button',
                 'aria-label': '删除',
-                html: svg('trash', 17, 1.7),
+                html: svg('trash', 20, 1.7),
                 onclick: (e) => {
                   e.stopPropagation();
                   removePost(post);
@@ -4493,7 +4642,7 @@ function spaceScreen(owner, opts = {}) {
   replyBtn.addEventListener('click', sendReply);
 
   const paintMode = () => {
-    composer.hidden = !(mode === 'feed' || (mode === 'profile' && profileUser?.id === me?.id));
+    composerFab.hidden = mode !== 'feed';
     switcher.hidden = mode === 'reposts';
     paintTitle();
     paintSwitcher();
@@ -4609,19 +4758,24 @@ function spaceScreen(owner, opts = {}) {
 
   const submit = async () => {
     const text = textarea.value.trim();
-    if (!text && !draftMedia.length) return;
+    if (!text && !draftMedia.length && !draftQuote) return;
     publishBtn.disabled = true;
     try {
-      const created = await api.addPost(text, draftMedia, draftVisibility);
+      const created = draftQuote
+        ? await api.repost(draftQuote.repostOf?.postId || draftQuote.id, text)
+        : await api.addPost(text, draftMedia, draftVisibility);
       posts.set(created.id, created);
       textarea.value = '';
       draftMedia = [];
+      draftQuote = null;
+      paintQuote();
       draftVisibility = 'public';
       syncVisibilityBtn();
       paintPreview();
       autoGrow();
       renderList();
       listScroll.scrollTo({ top: 0, behavior: 'smooth' });
+      closeComposer();
       toast('已发布');
     } catch (e) {
       toast(e.message);
@@ -8755,8 +8909,13 @@ function settingsSheet() {
       );
 
   const groups = [];
+  const chatGroups = [];
+  const inChat = state.view === 'chat';
+  const activeGroup = state.groupId
+    ? (state.groups || []).find((g) => g.id === state.groupId) || null
+    : null;
   if (friend) {
-    groups.push(
+    chatGroups.push(
       menuGroup('聊天', [
         menuRow('user', '查看主页', null, () => {
           menuClose();
@@ -8789,6 +8948,38 @@ function settingsSheet() {
             } catch (e) {
               toast(e.message);
             }
+          },
+          { danger: true },
+        ),
+        menuRow('note', '备注', remarkOf(friend.user?.id) || '未设置', () => {
+          menuClose();
+          remarkSheet(friend.user);
+        }),
+      ]),
+    );
+  }
+
+  if (activeGroup) {
+    chatGroups.push(
+      menuGroup('群聊', [
+        h(
+          'div',
+          { class: 'x-item' },
+          h('span', { class: 'x-item-icon', html: svg('users', 22, 1.7) }),
+          h('span', { class: 'x-item-label', text: '群名称' }),
+          h('span', { class: 'x-item-value' }, activeGroup.name || ''),
+        ),
+        menuRow('users', '群成员', String((activeGroup.members || []).length || ''), () => {
+          menuClose();
+          groupMenu(activeGroup);
+        }),
+        menuRow(
+          'logout',
+          t('leaveGroup'),
+          null,
+          () => {
+            menuClose();
+            leaveGroup(activeGroup);
           },
           { danger: true },
         ),
@@ -8930,8 +9121,11 @@ function settingsSheet() {
     ]),
   );
 
+  // 聊天 / 群聊页面只展示对应的选项，其它页面才展示 Meier 时刻、设置等
+  const shownGroups = inChat ? chatGroups : groups;
+
   menuClose = openMenu((close) =>
-    h('div', { class: 'x-menu' }, profile, ...groups, avatarPicker),
+    h('div', { class: 'x-menu' }, inChat && activeGroup ? null : profile, ...shownGroups, avatarPicker),
   );
   void menuClose;
 }
@@ -8998,6 +9192,43 @@ function addToHomeSheet() {
       h('h3', { text: t('addToHome') }),
       h('p', { class: 'hint', text: hint }),
       h('div', { class: 'row-btns' }, h('button', { class: 'primary', onclick: () => close() }, t('gotIt'))),
+    ),
+  );
+}
+
+function remarkSheet(user) {
+  if (!user?.id) return;
+  const input = h('input', {
+    class: 'field',
+    type: 'text',
+    value: remarkOf(user.id),
+    maxlength: 20,
+    placeholder: user.nickname || '',
+  });
+  const save = async (close) => {
+    try {
+      const data = await api.updateMe({ remarks: { [user.id]: input.value.trim() } });
+      applySession(data);
+      toast(t('saved'));
+      close();
+      chatScreen();
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+  openDialog((close) =>
+    h(
+      'div',
+      {},
+      h('h3', { text: '备注' }),
+      h('p', { class: 'hint', text: '备注只在你这端显示，对方看不到' }),
+      input,
+      h(
+        'div',
+        { class: 'row-btns' },
+        h('button', { class: 'plain', onclick: () => close() }, t('cancel')),
+        h('button', { class: 'primary', onclick: () => save(close) }, t('save')),
+      ),
     ),
   );
 }

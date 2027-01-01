@@ -5183,7 +5183,7 @@ button {
   align-items: center;
   justify-content: center;
   color: var(--fg);
-  opacity: 0.42;
+  opacity: 0.9;
 }
 
 .bar .title.brand-title.brand-logo svg {
@@ -7016,4 +7016,520 @@ button {
   place-items: center;
   background: var(--fg);
   color: var(--bg);
+}
+
+/* ============================ v73：帖子组件 · X 风格极简 ============================ */
+
+:root {
+  --post-fg: #0f1419;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --post-fg: #e7e9ea;
+  }
+}
+
+:root[data-theme='dark'] {
+  --post-fg: #e7e9ea;
+}
+
+/* 卡片：无边框、无分割线、无阴影，只靠 8px 间距区分 */
+.space-feed {
+  gap: 8px;
+  padding: 8px 0 24px;
+}
+
+.post-card,
+.post-card:last-child {
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  border: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 头部：头像 40px 圆形，头像到昵称 12px（卡片 gap），头部底部 12px */
+.pc-avatar {
+  width: 40px;
+  height: 40px;
+}
+
+.pc-avatar .avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 19px;
+}
+
+.pc-head {
+  margin-bottom: 12px;
+}
+
+.pc-main .post-body,
+.post-body {
+  min-height: 0;
+  margin-top: 0;
+  gap: 10px;
+}
+
+/* 正文：15px / 行高 1.45 / #0f1419 / 左对齐 */
+.post-body .post-text,
+.pc-main .post-text,
+.post-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--post-fg);
+  text-align: left;
+}
+
+/* 操作栏：距正文 16px、按钮间距 24px、图标 22px、热区 36px 圆形 */
+.pc-actions {
+  gap: 24px;
+  height: auto;
+  margin-top: 16px;
+  padding-top: 0;
+  border-top: 0;
+  align-items: center;
+}
+
+.pc-actions .act {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.pc-actions .act .act-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease;
+}
+
+.pc-actions .act:active .act-icon {
+  background: var(--in);
+}
+
+.pc-actions .act .count {
+  font-size: 14px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.pc-actions .act.on,
+.pc-actions .act.on .count {
+  color: var(--fg);
+}
+
+.pc-actions .act.vis-act {
+  margin-left: auto;
+}
+
+.pc-actions .act.del {
+  margin-left: 0;
+}
+
+.pc-actions .vis-act + .act.del {
+  margin-left: 0;
+}
+
+/* 窄屏手机：按钮间距收紧，避免操作栏挤出屏幕 */
+@media (max-width: 430px) {
+  .pc-actions {
+    gap: 14px;
+  }
+}
+
+/* ============================ v74：详情头部 / 发帖悬浮按钮 ============================ */
+
+/* 详情头部：第一行昵称 + 蓝标 + 关注，第二行单独 @账号 与时间 */
+.detail-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.detail-line {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.detail-line-sub .detail-handle,
+.detail-line-sub .detail-sub {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.detail-follow {
+  margin-left: 4px;
+  height: 26px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+/* 右下角悬浮加号：浅色模式白球黑加号 */
+.composer-fab {
+  position: fixed;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  width: 56px;
+  height: 56px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  color: #0b0b0c;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.composer-fab:active {
+  transform: scale(0.94);
+}
+
+.composer-fab[hidden] {
+  display: none !important;
+}
+
+:root[data-theme='dark'] .composer-fab {
+  background: #16181c;
+  color: #f4f4f5;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .composer-fab {
+    background: #16181c;
+    color: #f4f4f5;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* 发帖页：顶部一句话 + 原发帖器 */
+.composer-modal {
+  max-width: 520px;
+}
+
+.composer-modal .modal-title:empty {
+  display: none;
+}
+
+.composer-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.composer-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: var(--fg);
+}
+
+.composer-modal .composer-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.composer-modal .post-input {
+  min-height: 120px;
+}
+
+.verified-badge svg {
+  display: block;
+}
+
+/* ============================ v81：全屏发帖页 ============================ */
+
+.composer-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.composer-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.composer-cancel {
+  height: 34px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  color: var(--fg);
+}
+
+.composer-bar .publish {
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.composer-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+}
+
+.composer-media-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.composer-media-bar .tool {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.composer-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.composer-page .post-input {
+  flex: 1;
+  width: 100%;
+  min-height: 140px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  resize: none;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--fg);
+}
+
+.composer-page .post-input::placeholder {
+  color: var(--muted);
+}
+
+/* 发帖页内的「谁可以看」内联面板 */
+.vis-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+}
+
+.vis-inline[hidden] {
+  display: none;
+}
+
+.vis-inline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  color: var(--fg);
+}
+
+.vis-inline-row.on {
+  background: var(--bg);
+}
+
+.vis-inline-row .vis-option-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.vis-inline-row .vis-option-main b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vis-inline-row .vis-option-main span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 引用预览：发帖页内的原帖卡片 */
+.composer-quote {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+}
+
+.composer-quote[hidden] {
+  display: none;
+}
+
+.cq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cq-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.cq-close {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.cq-text {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 引用块：小头像 + 更小字号，正文（转发语）在上方 */
+.repost-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.repost-body .rb-avatar {
+  flex: none;
+  line-height: 0;
+}
+
+.repost-body .rb-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.repost-body .repost-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.repost-body .repost-head b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.repost-body .post-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.repost-body .repost-stats {
+  font-size: 11.5px;
+}
+
+/* 详情页：手机上铺满画布，正文用满横向空间 */
+@media (max-width: 430px) {
+  .detail-post {
+    padding: 12px 12px 14px;
+  }
+
+  .detail-text {
+    margin-right: 0;
+    padding-right: 0;
+    max-width: 100%;
+  }
+}
+
+/* 详情页：正文与媒体铺满可用宽度，右侧不留白 */
+.detail-post {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.detail-text {
+  width: 100%;
+  max-width: 100%;
+  margin-right: 0;
+  padding-right: 0;
+  text-align: left;
+}
+
+.detail-post .media-grid,
+.detail-post video,
+.detail-post img {
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 430px) {
+  .detail-post {
+    padding: 12px 12px 14px;
+  }
+
+  .detail-text {
+    font-size: 15.5px;
+  }
 }

@@ -1,6 +1,6 @@
 // 基础路径（根目录部署时为 ''，子路径部署时为 '/specialchat' 之类）
 const BASE = new URL('./', self.location).pathname.replace(/\/+$/, '');
-const CACHE = `twoofus-v70${BASE || 'root'}`;
+const CACHE = `twoofus-v89${BASE || 'root'}`;
 const SHELL = [
   './',
   './index.html',
