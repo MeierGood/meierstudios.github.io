@@ -1,7 +1,7 @@
 {
-  "name": "Meier Studios Special Chat",
-  "short_name": "Meier Studios Special",
-  "description": "只属于你们两个人的聊天",
+  "name": "Meier Chat",
+  "short_name": "Meier Chat",
+  "description": "Meier Chat · 通过 Meier 时刻看见世界",
   "lang": "zh-CN",
   "dir": "ltr",
   "id": "./",
