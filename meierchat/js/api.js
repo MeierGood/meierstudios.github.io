@@ -1,6 +1,26 @@
 import { apiUrl } from './env.js';
 
 const TOKEN_KEY = 'twoofus.token';
+const DEVICE_KEY = 'twoofus.device';
+
+/** 设备指纹：每台设备一个稳定 ID，用于服务器识别登录设备 */
+export function deviceId() {
+  let id = '';
+  try {
+    id = localStorage.getItem(DEVICE_KEY) || '';
+  } catch {
+    id = '';
+  }
+  if (!id) {
+    id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      localStorage.setItem(DEVICE_KEY, id);
+    } catch {
+      /* 隐私模式下忽略 */
+    }
+  }
+  return id;
+}
 
 let token = localStorage.getItem(TOKEN_KEY) || '';
 let unauthorizedHandler = null;
@@ -27,6 +47,7 @@ async function request(path, { method = 'GET', body, timeout = 20000, retried = 
       method,
       headers: {
         'Content-Type': 'application/json',
+        'X-Device-Id': deviceId(),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -72,6 +93,10 @@ export const api = {
   login: (account, password) => request('/api/login', { method: 'POST', body: { account, password } }),
   me: () => request('/api/me'),
   updateMe: (patch) => request('/api/me', { method: 'PATCH', body: patch }),
+  changePassword: (oldPassword, newPassword) =>
+    request('/api/me/password', { method: 'POST', body: { oldPassword, newPassword } }),
+  changeAccount: (account, password) =>
+    request('/api/me/account', { method: 'POST', body: { account, password } }),
   checkHandle: (handle) => request(`/api/handle/check?handle=${encodeURIComponent(handle)}`),
   setHandle: (handle) => request('/api/me/handle', { method: 'PATCH', body: { handle } }),
   setMeierNickname: (nickname) =>
@@ -100,8 +125,8 @@ export const api = {
     request(`/api/messages?coupleId=${encodeURIComponent(coupleId)}${before ? `&before=${before}` : ''}`),
   sync: (coupleId, after) =>
     request(`/api/sync?coupleId=${encodeURIComponent(coupleId)}&after=${after || 0}`),
-  sendMessage: (coupleId, type, content) =>
-    request('/api/messages', { method: 'POST', body: { coupleId, type, content } }),
+  sendMessage: (coupleId, type, content, quote) =>
+    request('/api/messages', { method: 'POST', body: { coupleId, type, content, quote } }),
   read: (coupleId, ts) => request('/api/read', { method: 'POST', body: { coupleId, ts } }),
   upload: (dataUrl) => request('/api/media', { method: 'POST', body: { dataUrl }, timeout: 600000 }),
   uploadFile: (name, dataUrl) =>
@@ -133,7 +158,8 @@ export const api = {
   unfollow: (userId) => request(`/api/follows/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
   notifications: () => request('/api/notifications'),
   readNotifications: () => request('/api/notifications/read', { method: 'POST' }),
-  repost: (id) => request(`/api/space/${encodeURIComponent(id)}/repost`, { method: 'POST' }),
+  repost: (id, text = '') =>
+    request(`/api/space/${encodeURIComponent(id)}/repost`, { method: 'POST', body: { text } }),
   unrepost: (id) => request(`/api/space/${encodeURIComponent(id)}/repost`, { method: 'DELETE' }),
   spaceEvents: (after) => request(`/api/space/events?after=${after || 0}`),
   addPost: (text, media, visibility) =>
@@ -163,8 +189,11 @@ export const api = {
   leaveGroup: (id) => request(`/api/groups/${encodeURIComponent(id)}/leave`, { method: 'POST' }),
   groupMessages: (id, after) =>
     request(`/api/groups/${encodeURIComponent(id)}/messages${after ? `?after=${after}` : ''}`),
-  sendGroupMessage: (id, type, content) =>
-    request(`/api/groups/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { type, content } }),
+  sendGroupMessage: (id, type, content, quote) =>
+    request(`/api/groups/${encodeURIComponent(id)}/messages`, {
+      method: 'POST',
+      body: { type, content, quote },
+    }),
   readGroup: (id, ts) =>
     request(`/api/groups/${encodeURIComponent(id)}/read`, { method: 'POST', body: { ts } }),
   setGroupAdmin: (id, userId, enabled) =>
@@ -213,8 +242,8 @@ export const api = {
   adminVerify: (payload) => request('/api/admin/verify', { method: 'POST', body: payload }),
 
   system: () => request('/api/system'),
-  applyVerification: (text, note, materials = []) =>
-    request('/api/verification/requests', { method: 'POST', body: { text, note, materials } }),
+  applyVerification: (text, note, materials = [], verifyType = '') =>
+    request('/api/verification/requests', { method: 'POST', body: { text, note, materials, verifyType } }),
   myVerification: () => request('/api/verification/requests/mine'),
 
   adminVerificationRequests: (status = '') =>

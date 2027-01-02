@@ -2982,34 +2982,67 @@ button {
   opacity: 1;
 }
 
+/* 汉堡菜单：直接全屏展开，从底部滑入 */
 .menu-card {
   position: absolute;
   z-index: 1;
-  top: 62px;
-  right: 12px;
-  width: min(322px, calc(100vw - 24px));
-  max-height: calc(100vh - 86px);
+  inset: 0;
+  width: 100%;
+  max-height: 100%;
   overflow-y: auto;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 24px;
+  overscroll-behavior: contain;
+  padding: 10px 12px calc(28px + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: 0;
   background: var(--bg);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.06);
-  transform-origin: top right;
+  box-shadow: none;
   opacity: 0;
-  transform: scale(0.68) translateY(-16px);
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transform: translateY(26px);
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1);
   touch-action: manipulation;
 }
 
-@media (min-width: 820px) {
-  .menu-card {
-    right: calc(50vw - 368px);
+.menu-root.show .menu-card {
+  animation: menuSlide 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@keyframes menuSlide {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-.menu-root.show .menu-card {
-  animation: menuPop 0.5s cubic-bezier(0.2, 1.12, 0.34, 1) forwards;
+/* 全屏菜单顶部的关闭栏 */
+.menu-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 10px;
+}
+
+.menu-top b {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.menu-close {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--fg);
+}
+
+.menu-close:active {
+  background: var(--field);
 }
 
 @keyframes menuPop {
@@ -4789,6 +4822,15 @@ button {
   border-radius: 22px;
 }
 
+/* 内层面板撑满外壳，正文区自己滚动；缺这一层长弹窗会被裁掉且滚不动 */
+.modal-card.modal-panel-card > .modal-panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .modal-head {
   flex: none;
   display: flex;
@@ -4818,6 +4860,7 @@ button {
 }
 
 .modal-body {
+  flex: 1 1 auto;
   min-height: 0;
   padding: 0 18px 18px;
   overflow-y: auto;
@@ -5790,6 +5833,7 @@ button {
 .mini.plain {
   background: transparent;
   border: 1px solid var(--line);
+  color: var(--fg);
 }
 
 /* ---------- Meier 昵称提示 ---------- */
@@ -6461,7 +6505,8 @@ button {
 }
 
 .mini.danger {
-  color: #c94f4f;
+  background: #c94f4f;
+  color: #ffffff;
 }
 
 .review-detail,
@@ -6501,10 +6546,24 @@ button {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: nowrap;
 }
 
 .ban-search .field {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+/* 弹窗内的 .x-submit 默认整宽，搜索行里必须还原本来的紧凑按钮 */
+.ban-search .x-submit {
+  flex: 0 0 auto;
+  width: auto;
+  height: 44px;
+  margin-top: 0;
+  padding: 0 18px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 .ban-found-row,
@@ -6926,21 +6985,6 @@ button {
 .mp-verify-apply {
   align-self: flex-start;
   margin-top: 8px;
-}
-
-.system-announcement {
-  margin: 8px 16px 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--muted);
-  background: var(--field);
-}
-
-.system-announcement[hidden] {
-  display: none;
 }
 
 .report-result-hint {
@@ -7532,4 +7576,261 @@ button {
   .detail-text {
     font-size: 15.5px;
   }
+}
+
+/* 举报原因选项：确保文字与背景在任何主题下都清晰可见 */
+.report-reason {
+  width: 100%;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.report-reason.on {
+  color: var(--fg);
+}
+
+/* 账号与密码表单 */
+.form-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.form-label {
+  display: grid;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.form-label .field {
+  width: 100%;
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--fg);
+}
+
+.form-tip {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.form-modal .modal-head {
+  gap: 10px;
+}
+
+.form-modal .modal-btn.solid {
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* 举报弹窗：手机上保证 8 个原因完整可见、可点 */
+.report-modal {
+  max-height: 90vh;
+}
+
+.report-modal .modal-body {
+  overflow-y: auto;
+}
+
+.report-form .report-reasons {
+  flex: 0 0 auto;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.report-reason {
+  flex: 0 0 auto;
+  min-height: 46px;
+  color: var(--fg);
+  background: none;
+  opacity: 1;
+}
+
+.report-reason-label {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--fg);
+  text-align: left;
+}
+
+/* 管理员列表里的纯图标操作按钮（小眼睛下架等） */
+.icon-act {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: none;
+  color: var(--fg);
+  flex: none;
+}
+
+.icon-act:active {
+  background: var(--field);
+}
+
+.icon-act[disabled] {
+  opacity: 0.5;
+}
+
+/* ---------- 更新记录 ---------- */
+
+.changelog {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.changelog-version {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.changelog-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.changelog-list li {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* ---------- 系统公告详情弹窗 ---------- */
+
+.announce-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.announce-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--fg);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.announce-body .modal-btn.solid {
+  height: 44px;
+  border-radius: 999px;
+}
+
+/* ---------- 聊天消息引用 ---------- */
+
+.quote-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.quote-bar[hidden] {
+  display: none;
+}
+
+.quote-bar + .composer {
+  border-top: none;
+}
+
+.quote-bar-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.quote-bar-main b {
+  flex: none;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.quote-bar-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quote-bar-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.quote-bar-close:active {
+  opacity: 0.5;
+}
+
+.bubble-quote {
+  max-width: 100%;
+  margin-bottom: 3px;
+  padding: 5px 9px;
+  border-left: 3px solid rgba(0, 0, 0, 0.16);
+  border-radius: 8px;
+  background: var(--in);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.bubble-quote b {
+  flex: none;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.bubble-quote span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row.out .bubble-quote {
+  border-left-color: rgba(127, 127, 127, 0.55);
+  background: rgba(127, 127, 127, 0.18);
+  color: inherit;
+  opacity: 0.85;
+}
+
+.row.out .bubble-quote b {
+  color: inherit;
+}
+
+/* 群聊里同一人连续消息：不再重复头像，气泡右移对齐 */
+.row.cont {
+  margin-left: 26px;
 }

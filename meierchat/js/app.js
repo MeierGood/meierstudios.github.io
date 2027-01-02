@@ -10,7 +10,7 @@ let authRedirecting = false;
 setUnauthorizedHandler(() => {
   if (authRedirecting) return;
   authRedirecting = true;
-  setToken('');
+  // 不删除本地 token：服务器短暂异常或发版时不要把人踢下线，只有主动退出才清除
   sheetCloser?.();
   resetChat();
   authScreen();
@@ -325,6 +325,30 @@ const SVG = {
 
 function svg(name, size = 22, width = 1.9) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${SVG[name]}</svg>`;
+}
+
+/** 认证类型：机构（蓝）、个人（丁香紫）、创作者（琥珀橙） */
+const VERIFY_TYPES = {
+  org: { label: '机构认证', color: '#1d9bf0' },
+  personal: { label: '个人认证', color: '#b583e8' },
+  creator: { label: '创作者认证', color: '#f5a623' },
+};
+
+function verifyTypeInfo(type) {
+  return VERIFY_TYPES[type] || VERIFY_TYPES.org;
+}
+
+/** 认证徽章：类型对应底色 + 白色对钩 */
+function verifiedSvg(size = 14, type = '') {
+  const color = verifyTypeInfo(type).color;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="none"><circle cx="12" cy="12" r="10.6" fill="${color}"/><path d="M7.4 12.3l3.2 3.2 6.1-6.4" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+/** 认证类型的下拉框选项 */
+function verifyTypeOptions() {
+  return Object.entries(VERIFY_TYPES).map(([value, info]) =>
+    h('option', { value, text: info.label }),
+  );
 }
 
 let toastTimer = 0;
@@ -1121,14 +1145,14 @@ function friendRow(friend) {
   return h(
     'button',
     { class: 'friend', type: 'button', onclick: () => openChat(friend) },
-    avatarEl(friend.user?.avatar, 44, !!friend.user?.verified),
+    avatarEl(friend.user?.avatar, 44),
     h(
       'div',
       { class: 'friend-main' },
       h(
         'div',
         { class: 'friend-top' },
-        h('span', { class: 'friend-name-line' }, h('b', { class: 'friend-name', text: remarkOf(friend.user?.id) || friend.user?.nickname || '好友' }), friend.user?.verified ? verifiedBadge(13) : null),
+        h('span', { class: 'friend-name-line' }, h('b', { class: 'friend-name', text: remarkOf(friend.user?.id) || friend.user?.nickname || '好友' }), friend.user?.verified ? verifiedBadge(13, friend.user?.verifyType) : null),
         h('span', { class: 'friend-time', text: last ? shortTime(last.createdAt) : '' }),
       ),
       h('p', { class: 'friend-preview', text: messagePreview(friend) }),
@@ -1207,6 +1231,141 @@ async function copyMyId() {
   }
 }
 
+/* ---------------------------- 系统公告 ---------------------------- */
+
+const ANNOUNCE_SEEN_KEY = 'meier.announcementSeen';
+let systemInfo = null;
+
+/** 读取系统配置（公告内容等），缓存一次，避免每个页面都请求 */
+async function systemInfoOnce(refresh = false) {
+  if (systemInfo && !refresh) return systemInfo;
+  try {
+    systemInfo = await api.system();
+  } catch {
+    systemInfo = null;
+  }
+  return systemInfo;
+}
+
+function announcementSeenToken() {
+  try {
+    return localStorage.getItem(ANNOUNCE_SEEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function markAnnouncementSeen(token) {
+  try {
+    localStorage.setItem(ANNOUNCE_SEEN_KEY, token);
+  } catch {
+    /* 隐私模式忽略 */
+  }
+}
+
+/** 公告详情：黑白简洁弹窗，内容多时可以滚动 */
+function announcementDetail(text) {
+  openModal({
+    title: '公告详情',
+    className: 'announce-modal',
+    body: h(
+      'div',
+      { class: 'announce-body' },
+      h('p', { class: 'announce-text', text }),
+      h(
+        'div',
+        { class: 'modal-actions' },
+        h('button', {
+          class: 'modal-btn solid',
+          type: 'button',
+          text: '关闭',
+          onclick: () => closeDialog(),
+        }),
+      ),
+    ),
+  });
+}
+
+/* ---------------------------- 更新记录 ---------------------------- */
+
+const CHANGELOG = [
+  {
+    version: 'v101',
+    items: [
+      '修复管理端大量浅色按钮文字看不见（授予认证、取消认证、驳回、解禁、撤销等）',
+      '接口不再返回 null 字段，聊天消息也去掉了空字段',
+      '好友列表头像不再带认证角标，只在昵称后面显示',
+      '群聊里同一人连续发消息时只显示第一条的头像和昵称',
+      '申请认证时不再提示各类型对应的颜色',
+    ],
+  },
+  {
+    version: 'v100',
+    items: [
+      '认证分三类：机构认证（蓝）、个人认证（丁香紫）、创作者认证（琥珀橙），认证后徽章显示对应颜色和白对钩',
+      '申请认证时可下拉选择认证类型，管理员审核时也能改类型',
+      '聊天里双击消息气泡即可引用，引用内容会显示在对方收到的消息上方',
+    ],
+  },
+  {
+    version: 'v99',
+    items: [
+      '系统公告不再出现在首页，只放在汉堡菜单的「系统公告」里，想看再点',
+      '有新公告时菜单里显示「新」，点开即视为已读',
+    ],
+  },
+  {
+    version: 'v98',
+    items: [
+      '设置页固定新增「更新记录」',
+      '公告曾改为首页顶部轻横幅，v99 起收起进菜单',
+    ],
+  },
+  {
+    version: 'v97',
+    items: [
+      '修复管理端搜索框被按钮挤成一条缝',
+      '修复长弹窗（敏感词、用户管理等）无法滚动、按钮被裁切',
+      '最高管理员可在「系统设置与统计」里编辑系统公告',
+    ],
+  },
+  {
+    version: 'v96',
+    items: ['管理端搜索支持昵称、@名称、用户 ID 模糊匹配，一次列出候选用户'],
+  },
+  {
+    version: 'v95',
+    items: [
+      '「账号与密码」合并到菜单同一组，修改账号不再需要原密码',
+      '举报原因更新为 8 类，去掉补充说明输入框',
+      '识别登录设备：不主动退出就一直保持登录',
+    ],
+  },
+];
+
+function changelogDialog() {
+  openModal({
+    title: '更新记录',
+    className: 'changelog-modal',
+    body: h(
+      'div',
+      { class: 'changelog' },
+      ...CHANGELOG.map((entry) =>
+        h(
+          'section',
+          { class: 'changelog-item' },
+          h('p', { class: 'changelog-version', text: entry.version }),
+          h(
+            'ul',
+            { class: 'changelog-list' },
+            ...entry.items.map((line) => h('li', { text: line })),
+          ),
+        ),
+      ),
+    ),
+  });
+}
+
 function friendsScreen() {
   state.view = 'friends';
   state.active = null;
@@ -1268,23 +1427,8 @@ function friendsScreen() {
     ),
   );
 
-  const announcement = h('div', { class: 'system-announcement', hidden: true });
-  api
-    .system()
-    .then((data) => {
-      const text = safeText(data?.announcement);
-      if (!text) return;
-      announcement.textContent = `系统公告：${text}`;
-      announcement.hidden = false;
-    })
-    .catch(() => {});
   root.replaceChildren(
-    h(
-      'div',
-      { class: 'screen' },
-      header,
-      h('div', { class: 'friends-scroll' }, announcement, list),
-    ),
+    h('div', { class: 'screen' }, header, h('div', { class: 'friends-scroll' }, list)),
   );
   renderFriends();
   startFriendsWatch();
@@ -1474,6 +1618,82 @@ function logout() {
 
 let chatRefs = null;
 let stopVoiceSession = null;
+
+/* 聊天引用：双击消息引用后再发送，引用内容随消息一起带到对方 */
+
+let chatQuote = null;
+let quotePicker = null;
+let paintChatQuote = () => {};
+
+function quoteSummary(msg) {
+  if (msg.type === 'image') return '[图片]';
+  if (msg.type === 'voice') return '[语音]';
+  if (msg.type === 'post') return '[动态]';
+  if (msg.type === 'sticker') return msg.content || '[大表情]';
+  if (msg.type === 'file') {
+    try {
+      const meta = JSON.parse(msg.content) || {};
+      return `[文件] ${meta.name || ''}`.trim();
+    } catch {
+      return '[文件]';
+    }
+  }
+  return String(msg.content || '').slice(0, 60);
+}
+
+function quoteSenderName(msg) {
+  if (msg.senderId === state.me?.id) return '我';
+  if (state.group) {
+    const sender = (state.group.members || []).find((u) => u.id === msg.senderId);
+    return sender?.nickname || '成员';
+  }
+  return remarkOf(state.partner?.id) || state.partner?.nickname || '好友';
+}
+
+function buildQuote(msg) {
+  return {
+    id: msg.id,
+    senderId: msg.senderId,
+    senderName: quoteSenderName(msg),
+    type: msg.type,
+    content: quoteSummary(msg),
+  };
+}
+
+/** 双击（触屏为双重点按）消息气泡即引用该消息 */
+function attachQuoteGesture(row, msg) {
+  if (!msg || msg.recalled || msg.type === 'action' || msg.type === 'system') return;
+  row.addEventListener('dblclick', (event) => {
+    event.preventDefault();
+    quotePicker?.(msg);
+  });
+  let lastTap = 0;
+  let lastX = 0;
+  let lastY = 0;
+  row.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'mouse') return;
+    const at = Date.now();
+    const near = Math.abs(event.clientX - lastX) < 28 && Math.abs(event.clientY - lastY) < 28;
+    if (at - lastTap < 340 && near) {
+      lastTap = 0;
+      quotePicker?.(msg);
+    } else {
+      lastTap = at;
+      lastX = event.clientX;
+      lastY = event.clientY;
+    }
+  });
+}
+
+/** 气泡上方的引用块 */
+function quoteBubbleEl(quote) {
+  return h(
+    'div',
+    { class: 'bubble-quote' },
+    h('b', { text: quote.senderName || '消息' }),
+    h('span', { text: quote.content || '' }),
+  );
+}
 
 const EMOJI = [
   '😀', '😄', '😁', '😆', '😊', '😉', '😍', '🥰',
@@ -1830,6 +2050,37 @@ function chatScreen() {
 
   const form = h('form', { class: 'composer' }, plusBtn, input, micBtn, emojiBtn, sendBtn);
 
+  /* 引用条：双击消息后出现在输入框上方，可取消 */
+  const quoteMain = h('div', { class: 'quote-bar-main' });
+  const quoteBar = h(
+    'div',
+    { class: 'quote-bar', hidden: true },
+    quoteMain,
+    h('button', {
+      class: 'quote-bar-close',
+      type: 'button',
+      'aria-label': '取消引用',
+      html: svg('close', 14, 2.4),
+      onclick: () => {
+        chatQuote = null;
+        paintChatQuote();
+      },
+    }),
+  );
+  chatQuote = null;
+  paintChatQuote = () => {
+    quoteBar.hidden = !chatQuote;
+    quoteMain.replaceChildren(
+      ...(chatQuote
+        ? [h('b', { text: `引用 ${chatQuote.senderName}` }), h('span', { text: chatQuote.content })]
+        : []),
+    );
+  };
+  quotePicker = (msg) => {
+    chatQuote = buildQuote(msg);
+    paintChatQuote();
+  };
+
   const header = h(
     'header',
     { class: 'bar' },
@@ -1855,7 +2106,7 @@ function chatScreen() {
     ),
   );
 
-  root.replaceChildren(h('div', { class: 'screen' }, header, list, form, emojiPanel, voiceBar));
+  root.replaceChildren(h('div', { class: 'screen' }, header, list, quoteBar, form, emojiPanel, voiceBar));
   chatRefs = { list, input, sendBtn, status, name, emojiPanel, emojiBtn };
 
   function insertEmoji(emoji) {
@@ -1988,7 +2239,7 @@ function isImageAvatar(value) {
   return typeof value === 'string' && (value.startsWith('/uploads/') || /^https?:\/\//.test(value));
 }
 
-function avatarEl(value, size = 40, verified = false) {
+function avatarEl(value, size = 40, verified = false, verifyType = '') {
   return h(
     'div',
     { class: `avatar a${size}${verified ? ' is-verified' : ''}` },
@@ -1996,19 +2247,19 @@ function avatarEl(value, size = 40, verified = false) {
     verified
       ? h('span', {
           class: 'avatar-verified',
-          'aria-label': t('verifiedBadge'),
-          html: svg('verified', Math.max(10, Math.round(size * 0.26)), 2),
+          'aria-label': verifyTypeInfo(verifyType).label,
+          html: verifiedSvg(Math.max(10, Math.round(size * 0.26)), verifyType),
         })
       : null,
   );
 }
 
-/** 昵称旁的小蓝勾 */
-function verifiedBadge(size = 14) {
+/** 昵称旁的认证徽章，颜色随认证类型变化 */
+function verifiedBadge(size = 14, type = '') {
   return h('span', {
     class: 'verified-badge',
-    'aria-label': t('verifiedBadge'),
-    html: svg('verified', size, 2),
+    'aria-label': verifyTypeInfo(type).label,
+    html: verifiedSvg(size, type),
   });
 }
 
@@ -2443,8 +2694,8 @@ function spaceScreen(owner, opts = {}) {
   };
 
   /** 空间里只展示头像，更换头像统一放在首页菜单的个人卡片里 */
-  const avatarControl = (value, size, verified = false) =>
-    h('span', { class: 'avatar-slot' }, avatarEl(value, size, verified));
+  const avatarControl = (value, size, verified = false, verifyType = '') =>
+    h('span', { class: 'avatar-slot' }, avatarEl(value, size, verified, verifyType));
 
   const listScroll = h('div', { class: 'space-scroll' });
   /** 骨架屏与真实 X 卡片同结构：头像列 + 头部 + 正文 + 媒体 + 操作栏 */
@@ -2623,12 +2874,12 @@ function spaceScreen(owner, opts = {}) {
               else showProfile(user);
             },
           },
-          avatarEl(user?.avatar, 44, !!user?.verified),
+          avatarEl(user?.avatar, 44, !!user?.verified, user?.verifyType),
           h(
             'span',
             { class: 'space-chip-name' },
             mine ? t('me') : meierName(user),
-            !mine && user?.verified ? verifiedBadge(11) : null,
+            !mine && user?.verified ? verifiedBadge(11, user?.verifyType) : null,
           ),
         );
       }),
@@ -2706,7 +2957,7 @@ function spaceScreen(owner, opts = {}) {
                 { class: 'mp-verify' },
                 h('span', {
                   class: 'mp-verify-ico',
-                  html: svg('verified', 16, 2),
+                  html: verifiedSvg(16, profileUser.verifyType),
                 }),
                 profileUser.verificationText
                   ? h('span', { class: 'mp-verify-text', text: profileUser.verificationText })
@@ -3437,7 +3688,7 @@ function spaceScreen(owner, opts = {}) {
             openProfile(comment.author);
           },
         },
-        avatarControl(comment.author?.avatar, 44, !!comment.author?.verified),
+        avatarControl(comment.author?.avatar, 44, !!comment.author?.verified, comment.author?.verifyType),
       ),
       h(
         'div',
@@ -3452,7 +3703,7 @@ function spaceScreen(owner, opts = {}) {
           'div',
           { class: 'comment-head' },
           h('b', { text: meierName(comment.author) }),
-          comment.author?.verified ? verifiedBadge(12) : null,
+          comment.author?.verified ? verifiedBadge(12, comment.author?.verifyType) : null,
           comment.author?.handle
             ? h('button', {
                 class: 'comment-handle',
@@ -3544,7 +3795,7 @@ function spaceScreen(owner, opts = {}) {
                 openProfile(comment.author);
               },
             },
-            avatarControl(comment.author?.avatar, 44, !!comment.author?.verified),
+            avatarControl(comment.author?.avatar, 44, !!comment.author?.verified, comment.author?.verifyType),
           ),
           h(
             'div',
@@ -3559,7 +3810,7 @@ function spaceScreen(owner, opts = {}) {
               'div',
               { class: 'comment-head' },
               h('b', { text: meierName(comment.author) }),
-              comment.author?.verified ? verifiedBadge(12) : null,
+              comment.author?.verified ? verifiedBadge(12, comment.author?.verifyType) : null,
               comment.author?.handle
                 ? h('button', {
                     class: 'comment-handle',
@@ -3772,7 +4023,7 @@ function spaceScreen(owner, opts = {}) {
             'div',
             { class: 'detail-line' },
             h('b', { class: 'detail-name', text: meierName(post.author) }),
-            post.author?.verified ? verifiedBadge(15) : null,
+            post.author?.verified ? verifiedBadge(15, post.author?.verifyType) : null,
             mine ? h('span', { class: 'me-tag', text: '我' }) : null,
             detailFollowBtn(post.author),
           ),
@@ -4601,7 +4852,15 @@ function spaceScreen(owner, opts = {}) {
 
   backBtn.addEventListener('click', () => {
     if (searchOpen) closeSearch();
-    else if (detailOpen) closeDetail();
+    else if (detailOpen) {
+      // 从聊天分享点进来的动态，退出时直接回聊天，不停在 Meier 时刻主页
+      if (fromChat) {
+        resetDetail();
+        chatScreen();
+      } else {
+        closeDetail();
+      }
+    }
     else if (mode === 'reposts') friendsScreen();
     else if (mode === 'profile') showFeed();
     else if (fromChat) chatScreen();
@@ -4965,7 +5224,7 @@ function spaceScreen(owner, opts = {}) {
           return h(
             'button',
             { class: `notice${item.read ? '' : ' unread'}`, type: 'button', onclick: open },
-            avatarEl(item.actor?.avatar, 44, !!item.actor?.verified),
+            avatarEl(item.actor?.avatar, 44, !!item.actor?.verified, item.actor?.verifyType),
             h(
               'div',
               { class: 'notice-main' },
@@ -4973,7 +5232,7 @@ function spaceScreen(owner, opts = {}) {
                 'p',
                 { class: 'notice-text' },
                 h('b', { text: meierName(item.actor) }),
-                item.actor?.verified ? verifiedBadge(13) : null,
+                item.actor?.verified ? verifiedBadge(13, item.actor?.verifyType) : null,
                 item.actor?.handle ? h('span', { class: 'notice-handle', text: ` @${item.actor.handle}` }) : null,
                 h('span', { text: ` ${t(noticeTypeText[item.type] || 'notifComment')}` }),
               ),
@@ -5111,11 +5370,11 @@ function spaceScreen(owner, opts = {}) {
                   showProfile(user);
                 },
               },
-              avatarEl(user.avatar, 44, !!user.verified),
+              avatarEl(user.avatar, 44, !!user.verified, user.verifyType),
               h(
                 'span',
                 { class: 'search-user-info' },
-                h('span', { class: 'search-name-line' }, h('b', { text: meierName(user) }), user.verified ? verifiedBadge(13) : null),
+                h('span', { class: 'search-name-line' }, h('b', { text: meierName(user) }), user.verified ? verifiedBadge(13, user.verifyType) : null),
                 h('span', {
                   class: 'search-user-handle',
                   text: `@${user.handle || user.publicId || ''}`,
@@ -5391,19 +5650,22 @@ async function sendFile(file) {
 }
 
 /** 群聊与一对一聊天共用发送入口 */
-function sendChatMessage(type, content) {
-  if (state.groupId) return api.sendGroupMessage(state.groupId, type, content);
-  return api.sendMessage(state.coupleId, type, content);
+function sendChatMessage(type, content, quote) {
+  if (state.groupId) return api.sendGroupMessage(state.groupId, type, content, quote);
+  return api.sendMessage(state.coupleId, type, content, quote);
 }
 
 async function submitText() {
   const text = chatRefs.input.value.trim();
   if (!text) return;
+  const quote = chatQuote;
   chatRefs.input.value = '';
   chatRefs.sendBtn.disabled = true;
   emitTyping(false);
   try {
-    const msg = await sendChatMessage('text', text);
+    const msg = await sendChatMessage('text', text, quote);
+    chatQuote = null;
+    paintChatQuote();
     appendMessages([msg]);
   } catch (e) {
     chatRefs.input.value = text;
@@ -5560,20 +5822,23 @@ function messageRow(msg, prev) {
   const gap = !prev || prev.senderId !== msg.senderId || msg.type === 'action';
   const row = h('div', { class: `row${mine ? ' out' : ''}${gap ? ' gap' : ''}` });
 
-  // 群聊里其他人的消息显示发送者头像和昵称
-  if (state.group && !mine && msg.type !== 'action') {
+  // 群聊里同一人连续发消息时，只在第一条显示头像和昵称
+  const showSender = !!state.group && !mine && gap;
+  if (showSender) {
     const sender = (state.group.members || []).find((u) => u.id === msg.senderId);
     row.append(
       h(
         'div',
         { class: 'g-sender' },
-        avatarEl(sender?.avatar, 20, !!sender?.verified),
+        avatarEl(sender?.avatar, 20, !!sender?.verified, sender?.verifyType),
         h('span', { text: sender?.nickname || '成员' }),
         (state.group.adminIds || []).includes(msg.senderId)
           ? h('span', { class: 'g-role-tag', text: '协管' })
           : null,
       ),
     );
+  } else if (state.group && !mine) {
+    row.classList.add('cont');
   }
 
   if (msg.recalled) {
@@ -5617,7 +5882,9 @@ function messageRow(msg, prev) {
   } else {
     bubble = h('div', { class: 'bubble', text: msg.content });
   }
+  if (msg.quote) row.append(quoteBubbleEl(msg.quote));
   row.append(attachRecallGesture(row, msg, bubble));
+  attachQuoteGesture(row, msg);
   return row;
 }
 
@@ -6011,7 +6278,23 @@ function openMenu(build) {
     'div',
     { class: 'menu-root' },
     mask,
-    h('div', { class: 'menu-card' }, build(close)),
+    h(
+      'div',
+      { class: 'menu-card' },
+      h(
+        'div',
+        { class: 'menu-top' },
+        h('b', { text: '菜单' }),
+        h('button', {
+          class: 'menu-close',
+          type: 'button',
+          'aria-label': '关闭菜单',
+          html: svg('close', 20, 2),
+          onclick: () => closeMenu(),
+        }),
+      ),
+      build(close),
+    ),
   );
   document.body.append(el);
   menuRootEl = el;
@@ -6052,11 +6335,11 @@ function followsDialog() {
                     spaceScreen(user);
                   },
                 },
-                avatarEl(user.avatar, 40, !!user.verified),
+                avatarEl(user.avatar, 40, !!user.verified, user.verifyType),
                 h(
                   'span',
                   { class: 'follow-info' },
-                  h('span', { class: 'search-name-line' }, h('b', { text: meierName(user) }), user.verified ? verifiedBadge(13) : null),
+                  h('span', { class: 'search-name-line' }, h('b', { text: meierName(user) }), user.verified ? verifiedBadge(13, user.verifyType) : null),
                   h('span', { class: 'follow-handle', text: `@${user.handle || user.publicId || ''}` }),
                 ),
               ),
@@ -6123,7 +6406,7 @@ function repostsDialog() {
                   'span',
                   { class: 'pc-name-line' },
                   h('b', { class: 'pc-name', text: author?.nickname || '对方' }),
-                  author?.verified ? verifiedBadge(13) : null,
+                  author?.verified ? verifiedBadge(13, author?.verifyType) : null,
                   handle ? h('span', { class: 'pc-handle', text: `@${handle}` }) : null,
                   h('span', { class: 'pc-time', text: `· ${feedTime(source.createdAt || post.createdAt)}` }),
                 ),
@@ -6336,15 +6619,14 @@ function editMeierNicknameSheet(onDone) {
 /* --------------------------- 管理员 / 举报 --------------------------- */
 
 const REPORT_REASON_KEYS = [
-  ['porn', '色情或低俗内容'],
-  ['violence', '暴力、恐怖或危险内容'],
-  ['harassment', '骚扰、辱骂或人身攻击'],
-  ['fraud', '虚假信息或诈骗'],
-  ['copyright', '侵权或盗用内容'],
-  ['minor', '涉未成年违规内容'],
+  ['porn', '露骨色情内容'],
+  ['violence', '暴力、惊悚或有害内容'],
+  ['harassment', '骚扰、诋毁与人身攻击'],
+  ['fraud', '不实信息或欺诈'],
+  ['copyright', '侵犯知识产权、盗用素材'],
+  ['minor', '伤害未成年人的内容'],
   ['racism', '种族歧视'],
-  ['illegal', '违法违规内容'],
-  ['other', '其他原因'],
+  ['other', '其他'],
 ];
 
 const BAN_REASON_KEYS = [
@@ -6403,24 +6685,6 @@ function reportDialog(post) {
     });
     return row;
   });
-  const detail = h('textarea', {
-    class: 'report-detail',
-    rows: 3,
-    maxlength: 500,
-    placeholder: '补充说明（选填）',
-  });
-  const detailCount = h('span', { class: 'report-count', text: '0/500' });
-  detail.addEventListener('input', () => {
-    detailCount.textContent = `${detail.value.length}/500`;
-    detail.style.height = 'auto';
-    detail.style.height = `${Math.min(detail.scrollHeight, 168)}px`;
-  });
-  const noteBox = h(
-    'div',
-    { class: 'report-note' },
-    detail,
-    h('div', { class: 'report-note-foot' }, detailCount),
-  );
   const err = h('p', { class: 'error' });
   const submit = h('button', { class: 'x-submit', type: 'button', text: '提交举报', disabled: true });
   for (const row of rows) {
@@ -6438,16 +6702,13 @@ function reportDialog(post) {
         { class: 'report-confirm' },
         h('p', { class: 'modal-text', text: '确认举报以下内容？提交后将进入审核队列。' }),
         h('p', { class: 'report-confirm-reasons', text: labels.join('、') }),
-        detail.value.trim()
-          ? h('p', { class: 'report-confirm-detail', text: detail.value.trim() })
-          : null,
         h(
           'div',
           { class: 'modal-actions' },
           h('button', {
             class: 'modal-btn',
             type: 'button',
-            onclick: () => reportDialog(post),
+            onclick: () => closeModal(),
           }, t('cancel')),
           h('button', {
             class: 'modal-btn solid',
@@ -6456,7 +6717,7 @@ function reportDialog(post) {
               const btn = e.currentTarget;
               btn.disabled = true;
               try {
-                const data = await api.reportPost(post.id, [...selected], detail.value.trim());
+                const data = await api.reportPost(post.id, [...selected], '');
                 closeDialog();
                 toast(data.message || '举报已提交，我们会尽快审核。');
               } catch (error) {
@@ -6472,12 +6733,12 @@ function reportDialog(post) {
   });
   openModal({
     title: '举报 Meier 时刻',
+    className: 'report-modal',
     body: h(
       'div',
       { class: 'report-form' },
       h('p', { class: 'hint', text: '请选择举报原因（可多选）' }),
       h('div', { class: 'report-reasons' }, ...rows),
-      noteBox,
       err,
       h('div', { class: 'report-actions' }, submit),
     ),
@@ -6598,7 +6859,7 @@ function adminReviewDialog(onChanged) {
               type: 'button',
               onclick: () => openReviewDetail(item, paint),
             },
-            avatarEl(author?.avatar, 40, !!author?.verified),
+            avatarEl(author?.avatar, 40, !!author?.verified, author?.verifyType),
             h(
               'div',
               { class: 'review-row-main' },
@@ -6756,7 +7017,7 @@ function openReviewDetail(item, refresh) {
             h(
               'div',
               { class: 'review-post-head' },
-              avatarEl(author?.avatar, 40, !!author?.verified),
+              avatarEl(author?.avatar, 40, !!author?.verified, author?.verifyType),
               h(
                 'div',
                 { class: 'review-post-who' },
@@ -6783,7 +7044,7 @@ function openReviewDetail(item, refresh) {
             h(
               'div',
               { class: 'review-report-head' },
-              avatarEl(report.reporter?.avatar, 28, !!report.reporter?.verified),
+              avatarEl(report.reporter?.avatar, 28, !!report.reporter?.verified, report.reporter?.verifyType),
               h('b', { text: meierName(report.reporter) }),
               h('span', { text: formatDateTime(report.createdAt) }),
               h('span', { class: 'review-badge', text: REPORT_STATUS_LABEL[report.status] || report.status }),
@@ -6884,7 +7145,7 @@ function banUserDialog(user, context = {}) {
     body: h(
       'div',
       { class: 'ban-form' },
-      avatarEl(user.avatar, 48, !!user.verified),
+      avatarEl(user.avatar, 48, !!user.verified, user.verifyType),
       h('p', { class: 'hint', text: '封禁时长' }),
       durationSelect,
       custom,
@@ -6907,35 +7168,48 @@ function adminBansDialog() {
   const searchInput = h('input', {
     class: 'field',
     type: 'text',
-    placeholder: '输入用户 @名称 或 ID',
+    placeholder: '输入昵称、@名称或用户 ID',
     autocomplete: 'off',
   });
   const found = h('div', { class: 'ban-found' });
   const searchBtn = h('button', { class: 'x-submit', type: 'button', text: '查询用户' });
-  searchBtn.addEventListener('click', async () => {
+  const runSearch = async () => {
     const q = searchInput.value.trim().replace(/^@+/, '');
-    if (!q) return;
+    if (!q) {
+      toast('请输入昵称、@名称或用户 ID');
+      return;
+    }
     searchBtn.disabled = true;
     found.replaceChildren(h('p', { class: 'modal-loading', text: '查询中…' }));
     try {
       const data = await api.adminVerifySearch(q);
+      // 后端会返回模糊匹配到的候选列表，精确命中时只有一条
+      const items = data.items?.length ? data.items : data.user ? [data.user] : [];
+      if (!items.length) {
+        found.replaceChildren(h('p', { class: 'follow-empty', text: '没有找到该用户' }));
+        return;
+      }
       found.replaceChildren(
-        h(
-          'div',
-          { class: 'ban-found-row' },
-          avatarEl(data.user.avatar, 40, !!data.user.verified),
+        ...items.map((item) =>
           h(
-            'span',
-            { class: 'ban-found-info' },
-            h('b', { text: meierName(data.user) }),
-            h('span', { text: `@${data.user.handle || data.user.publicId}` }),
+            'div',
+            { class: 'ban-found-row' },
+            avatarEl(item.avatar, 40, !!item.verified, item.verifyType),
+            h(
+              'span',
+              { class: 'ban-found-info' },
+              h('b', { text: meierName(item) }),
+              h('span', { text: `@${item.handle || item.publicId || ''} · ID ${item.id}` }),
+            ),
+            item.ban
+              ? h('span', { class: 'review-badge', text: '封禁中' })
+              : h('button', {
+                  class: 'mini',
+                  type: 'button',
+                  text: '封禁',
+                  onclick: () => banUserDialog(item),
+                }),
           ),
-          h('button', {
-            class: 'mini',
-            type: 'button',
-            text: '封禁',
-            onclick: () => banUserDialog(data.user),
-          }),
         ),
       );
     } catch (e) {
@@ -6943,6 +7217,10 @@ function adminBansDialog() {
     } finally {
       searchBtn.disabled = false;
     }
+  };
+  searchBtn.addEventListener('click', runSearch);
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') runSearch();
   });
 
   const paint = async () => {
@@ -6959,7 +7237,7 @@ function adminBansDialog() {
           return h(
             'div',
             { class: `ban-row${active ? ' active' : ''}` },
-            avatarEl(ban.user?.avatar, 40, !!ban.user?.verified),
+            avatarEl(ban.user?.avatar, 40, !!ban.user?.verified, ban.user?.verifyType),
             h(
               'div',
               { class: 'ban-row-main' },
@@ -7168,7 +7446,7 @@ function adminContentDialog() {
           h(
             'div',
             { class: 'content-row' },
-            avatarEl(post.author?.avatar, 40, !!post.author?.verified),
+            avatarEl(post.author?.avatar, 40, !!post.author?.verified, post.author?.verifyType),
             h(
               'div',
               { class: 'content-main' },
@@ -7189,10 +7467,23 @@ function adminContentDialog() {
                 { class: 'content-actions' },
                 post.reviewStatus === 'normal'
                   ? h('button', {
-                      class: 'mini',
+                      class: 'icon-act',
                       type: 'button',
-                      text: '小眼睛下架',
-                      onclick: () => hidePostConfirm(post, paint),
+                      'aria-label': '下架',
+                      title: '下架',
+                      html: svg('eyeoff', 18, 1.7),
+                      onclick: async (event) => {
+                        const btn = event.currentTarget;
+                        btn.disabled = true;
+                        try {
+                          await api.adminHidePost(post.id, 'other', '');
+                          toast('已下架该动态');
+                          paint();
+                        } catch (e) {
+                          toast(e.message);
+                          btn.disabled = false;
+                        }
+                      },
                     })
                   : post.reviewStatus === 'hidden_by_admin'
                     ? h('button', {
@@ -7248,12 +7539,12 @@ function adminContentDialog() {
   });
 }
 
-/** 官方认证：按 @名称 查询并授予 / 取消蓝标认证 */
+/** 官方认证：按 @名称 查询并授予 / 取消认证，认证类型决定徽章颜色 */
 function adminVerifyDialog() {
   const input = h('input', {
     class: 'field',
     type: 'text',
-    placeholder: '输入用户 @名称',
+    placeholder: '输入昵称、@名称或用户 ID',
     autocomplete: 'off',
   });
   const searchBtn = h('button', { class: 'x-submit', type: 'button', text: '查询用户' });
@@ -7261,6 +7552,9 @@ function adminVerifyDialog() {
 
   const renderUser = (user) => {
     let verified = !!user.verified;
+    const handleKey = user.handle || user.publicId || '';
+    const typeSelect = h('select', { class: 'field' }, ...verifyTypeOptions());
+    typeSelect.value = VERIFY_TYPES[user.verifyType] ? user.verifyType : 'org';
     const text = h('input', {
       class: 'field',
       type: 'text',
@@ -7282,7 +7576,7 @@ function adminVerifyDialog() {
     const save = h('button', {
       class: 'x-submit',
       type: 'button',
-      text: verified ? '取消认证' : '授予蓝标认证',
+      text: verified ? '取消认证' : '授予认证',
     });
     const updateBtn = h('button', {
       class: 'x-submit',
@@ -7290,23 +7584,31 @@ function adminVerifyDialog() {
       text: '保存认证内容',
       hidden: !verified,
     });
+    const badge = h('span', { class: 'verified-badge', html: verifiedSvg(16, typeSelect.value) });
     const paint = () => {
-      stateEl.textContent = verified ? '当前：已认证' : '当前：未认证';
-      save.textContent = verified ? '取消认证' : '授予蓝标认证';
+      stateEl.textContent = verified
+        ? `当前：已认证（${verifyTypeInfo(typeSelect.value).label}）`
+        : '当前：未认证';
+      save.textContent = verified ? '取消认证' : '授予认证';
       save.classList.toggle('danger', verified);
       updateBtn.hidden = !verified;
+      badge.hidden = !verified;
+      badge.innerHTML = verifiedSvg(16, typeSelect.value);
     };
+    typeSelect.addEventListener('change', paint);
     updateBtn.addEventListener('click', async () => {
       updateBtn.disabled = true;
       try {
         const data = await api.adminVerify({
-          handle: user.handle,
+          handle: handleKey,
           verified: true,
+          verifyType: typeSelect.value,
           text: text.value.trim(),
           reason: reason.value.trim(),
         });
         user.verified = !!data.user.verified;
         user.verificationText = data.user.verificationText;
+        user.verifyType = data.user.verifyType;
         toast('认证内容已更新');
       } catch (e) {
         err.textContent = safeText(e?.message, '操作失败，请稍后重试');
@@ -7324,8 +7626,9 @@ function adminVerifyDialog() {
       save.disabled = true;
       try {
         const data = await api.adminVerify({
-          handle: user.handle,
+          handle: handleKey,
           verified: next,
+          verifyType: typeSelect.value,
           text: text.value.trim(),
           reason: reason.value.trim(),
         });
@@ -7343,16 +7646,18 @@ function adminVerifyDialog() {
       h(
         'div',
         { class: 'verify-user' },
-        avatarEl(user.avatar, 48, !!user.verified),
+        avatarEl(user.avatar, 48, !!user.verified, user.verifyType),
         h(
           'span',
           { class: 'verify-who' },
           h('b', { text: meierName(user) }),
           h('span', { text: `@${user.handle || user.publicId}` }),
         ),
-        verified ? verifiedBadge(16) : null,
+        badge,
       ),
       stateEl,
+      h('p', { class: 'hint', text: '认证类型：机构（蓝）、个人（丁香紫）、创作者（琥珀橙）' }),
+      typeSelect,
       text,
       reason,
       err,
@@ -7361,19 +7666,58 @@ function adminVerifyDialog() {
     );
   };
 
-  searchBtn.addEventListener('click', async () => {
+  /** 候选列表：模糊搜索命中多个用户时先让管理员选人 */
+  const renderCandidates = (items) => {
+    body.replaceChildren(
+      h('p', { class: 'hint', text: `找到 ${items.length} 个用户，点击选择要操作的账号` }),
+      ...items.map((item) =>
+        h(
+          'button',
+          { class: 'review-row', type: 'button', onclick: () => renderUser(item) },
+          avatarEl(item.avatar, 40, !!item.verified, item.verifyType),
+          h(
+            'span',
+            { class: 'review-row-main' },
+            h(
+              'span',
+              { class: 'review-row-head' },
+              h('b', { text: meierName(item) }),
+              h('span', { text: `@${item.handle || item.publicId || ''}` }),
+              item.verified ? verifiedBadge(13, item.verifyType) : null,
+            ),
+            h('span', { class: 'content-sub', text: `用户 ID：${item.id}` }),
+          ),
+        ),
+      ),
+    );
+  };
+
+  const runSearch = async () => {
     const q = input.value.trim().replace(/^@+/, '');
-    if (!q) return;
+    if (!q) {
+      toast('请输入昵称、@名称或用户 ID');
+      return;
+    }
     searchBtn.disabled = true;
     body.replaceChildren(h('p', { class: 'modal-loading', text: '查询中…' }));
     try {
       const data = await api.adminVerifySearch(q);
-      renderUser(data.user);
+      const items = data.items?.length ? data.items : data.user ? [data.user] : [];
+      if (!items.length) {
+        body.replaceChildren(h('p', { class: 'follow-empty', text: '没有找到该用户' }));
+        return;
+      }
+      if (items.length === 1) renderUser(items[0]);
+      else renderCandidates(items);
     } catch (e) {
       body.replaceChildren(h('p', { class: 'follow-empty', text: safeText(e?.message, '加载失败') }));
     } finally {
       searchBtn.disabled = false;
     }
+  };
+  searchBtn.addEventListener('click', runSearch);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') runSearch();
   });
 
   openModal({
@@ -7397,6 +7741,8 @@ function verificationReviewDialog(row, action) {
     placeholder: action === 'approve' ? '审核说明（选填）' : '审核说明',
   });
   const err = h('p', { class: 'error' });
+  const typeSelect = h('select', { class: 'field' }, ...verifyTypeOptions());
+  typeSelect.value = VERIFY_TYPES[row.verifyType] ? row.verifyType : 'org';
   const btn = h('button', {
     class: 'modal-btn solid',
     type: 'button',
@@ -7412,6 +7758,7 @@ function verificationReviewDialog(row, action) {
       await api.adminReviewVerification(row.id, {
         action,
         text: row.text,
+        verifyType: typeSelect.value,
         note: note.value.trim(),
       });
       closeDialog();
@@ -7428,6 +7775,8 @@ function verificationReviewDialog(row, action) {
       'div',
       { class: 'moderation-form' },
       h('p', { class: 'modal-text', text: `@${row.user?.handle || ''}：${safeText(row.text, '未填写认证内容')}` }),
+      action === 'approve' ? h('p', { class: 'hint', text: '认证类型决定徽章颜色' }) : null,
+      action === 'approve' ? typeSelect : null,
       note,
       err,
       h(
@@ -7456,7 +7805,7 @@ function verificationRequestsBlock() {
           h(
             'div',
             { class: 'review-row' },
-            avatarEl(row.user?.avatar, 40, !!row.user?.verified),
+            avatarEl(row.user?.avatar, 40, !!row.user?.verified, row.user?.verifyType),
             h(
               'span',
               { class: 'review-row-main' },
@@ -7512,7 +7861,7 @@ function adminUsersDialog() {
   const input = h('input', {
     class: 'field',
     type: 'text',
-    placeholder: '搜索账号、昵称或 @名称',
+    placeholder: '搜索账号、昵称、@名称或用户 ID',
     autocomplete: 'off',
   });
   const searchBtn = h('button', { class: 'x-submit', type: 'button', text: '搜索' });
@@ -7530,7 +7879,7 @@ function adminUsersDialog() {
           h(
             'div',
             { class: 'review-row' },
-            avatarEl(user.avatar, 40, !!user.verified),
+            avatarEl(user.avatar, 40, !!user.verified, user.verifyType),
             h(
               'span',
               { class: 'review-row-main' },
@@ -7540,7 +7889,7 @@ function adminUsersDialog() {
                 h('b', { text: meierName(user) }),
                 h('span', { text: `@${user.handle || user.publicId || ''}` }),
                 h('span', { class: 'review-badge', text: user.role === 'superadmin' ? '最高管理员' : user.role === 'admin' ? '管理员' : '用户' }),
-                user.verified ? verifiedBadge(13) : null,
+                user.verified ? verifiedBadge(13, user.verifyType) : null,
               ),
               h('span', { class: 'content-sub', text: `用户 ID：${user.id}` }),
               user.account ? h('span', { class: 'content-sub', text: `登录账号：${user.account}` }) : null,
@@ -7600,6 +7949,8 @@ function adminEditUserDialog(user, onDone) {
   const handle = h('input', { class: 'field', type: 'text', maxlength: 20, value: safeText(user.handle) });
   const verified = h('select', { class: 'field' }, h('option', { value: '0', text: '未认证' }), h('option', { value: '1', text: '已认证' }));
   verified.value = user.verified ? '1' : '0';
+  const verifyType = h('select', { class: 'field' }, ...verifyTypeOptions());
+  verifyType.value = VERIFY_TYPES[user.verifyType] ? user.verifyType : 'org';
   const verifyText = h('input', {
     class: 'field',
     type: 'text',
@@ -7622,6 +7973,7 @@ function adminEditUserDialog(user, onDone) {
         nickname: nickname.value.trim(),
         handle: handle.value.trim(),
         verified: verified.value === '1',
+        verifyType: verifyType.value,
         verificationText: verifyText.value.trim(),
         reason: reason.value.trim(),
       });
@@ -7646,6 +7998,7 @@ function adminEditUserDialog(user, onDone) {
         text: '最高管理员可强制设置任意 @名称：不受敏感词、保留词、品牌名称和名称占用限制，但会写入审计日志。',
       }),
       verified,
+      verifyType,
       verifyText,
       reason,
       err,
@@ -7739,7 +8092,11 @@ async function adminSystemDialog() {
     save.addEventListener('click', async () => {
       save.disabled = true;
       try {
-        await api.adminSaveSystem({ announcement: announcement.value, version: version.value });
+        await api.adminSaveSystem({
+          announcement: announcement.value,
+          version: version.value,
+        });
+        systemInfo = null;
         closeDialog();
         toast('系统配置已保存');
       } catch (e) {
@@ -7762,6 +8119,10 @@ async function adminSystemDialog() {
       ),
       h('p', { class: 'x-section-title', text: '系统公告' }),
       announcement,
+      h('p', {
+        class: 'hint',
+        text: '公告只放在汉堡菜单的「系统公告」里，不打扰信息流；修改内容后菜单里会重新显示「新」。',
+      }),
       h('p', { class: 'x-section-title', text: '版本配置' }),
       version,
       err,
@@ -7922,7 +8283,7 @@ async function verificationApplyDialog() {
       h(
         'div',
         { class: 'verify-overview' },
-        h('span', { class: 'mp-verify' }, h('span', { class: 'mp-verify-ico', html: svg('verified', 16, 2) }), h('span', { class: 'mp-verify-text', text: safeText(state.me?.verificationText, '官方认证账号') })),
+        h('span', { class: 'mp-verify' }, h('span', { class: 'mp-verify-ico', html: verifiedSvg(16, state.me?.verifyType) }), h('span', { class: 'mp-verify-text', text: safeText(state.me?.verificationText, verifyTypeInfo(state.me?.verifyType).label) })),
         h('p', { class: 'hint', text: '您的账号已完成官方认证，认证内容由管理员填写。' }),
       ),
       h('div', { class: 'modal-actions' }, h('button', { class: 'modal-btn', type: 'button', onclick: () => closeDialog() }, '关闭')),
@@ -7935,6 +8296,7 @@ async function verificationApplyDialog() {
         'div',
         { class: 'verify-overview' },
         h('p', {}, h('b', { text: '审核状态：' }), VERIFY_STATUS_LABEL[status] || '待审核'),
+        h('p', {}, h('b', { text: '认证类型：' }), verifyTypeInfo(request.verifyType).label),
         h(
           'p',
           {},
@@ -7965,6 +8327,8 @@ async function verificationApplyDialog() {
       )
     : null;
 
+  const typeSelect = h('select', { class: 'field' }, ...verifyTypeOptions());
+  typeSelect.value = VERIFY_TYPES[request?.verifyType] ? request.verifyType : 'personal';
   const text = h('input', {
     class: 'field',
     type: 'text',
@@ -8044,7 +8408,7 @@ async function verificationApplyDialog() {
     }
     btn.disabled = true;
     try {
-      await api.applyVerification(text.value.trim(), note.value.trim(), materials);
+      await api.applyVerification(text.value.trim(), note.value.trim(), materials, typeSelect.value);
       toast(status === 'pending' ? '补充材料已提交，请等待审核' : '认证申请已提交，请等待审核');
       verificationApplyDialog();
     } catch (e) {
@@ -8073,6 +8437,7 @@ async function verificationApplyDialog() {
           h('li', { text: '可提供相关材料图片用于审核' }),
         ),
     h('p', { class: 'x-section-title', text: '认证资料' }),
+    typeSelect,
     text,
     note,
     h('div', { class: 'verify-upload' }, uploadBtn, h('span', { class: 'hint', text: '最多 6 张图片' })),
@@ -8094,24 +8459,80 @@ function adminAdminsDialog() {
   const input = h('input', {
     class: 'field',
     type: 'text',
-    placeholder: '输入用户 @名称，授予普通管理员',
+    placeholder: '输入昵称、@名称或用户 ID',
     autocomplete: 'off',
   });
-  const grantBtn = h('button', { class: 'x-submit', type: 'button', text: '授予管理员' });
-  grantBtn.addEventListener('click', async () => {
-    const q = input.value.trim().replace(/^@+/, '');
-    if (!q) return;
-    grantBtn.disabled = true;
+  const grantBtn = h('button', { class: 'x-submit', type: 'button', text: '查找用户' });
+  const grantResults = h('div', { class: 'review-list' });
+  const grant = async (user, btn) => {
+    btn.disabled = true;
     try {
-      const data = await api.adminVerifySearch(q);
-      await api.adminSetRole(data.user.id, 'admin');
+      await api.adminSetRole(user.id, 'admin');
       toast('已授予普通管理员');
       paint();
+      grantResults.replaceChildren(
+        h('p', { class: 'hint', text: `已授予 @${user.handle || user.nickname || user.id} 管理员权限` }),
+      );
     } catch (e) {
       toast(e.message);
+      btn.disabled = false;
+    }
+  };
+  grantBtn.addEventListener('click', async () => {
+    const q = input.value.trim().replace(/^@+/, '');
+    if (!q) {
+      toast('请输入昵称、@名称或用户 ID');
+      return;
+    }
+    grantBtn.disabled = true;
+    grantResults.replaceChildren(h('p', { class: 'modal-loading', text: '查询中…' }));
+    try {
+      const data = await api.adminVerifySearch(q);
+      const items = data.items?.length ? data.items : data.user ? [data.user] : [];
+      if (!items.length) {
+        grantResults.replaceChildren(h('p', { class: 'follow-empty', text: '没有找到该用户' }));
+        return;
+      }
+      grantResults.replaceChildren(
+        ...items.map((item) =>
+          h(
+            'div',
+            { class: 'review-row' },
+            avatarEl(item.avatar, 40, !!item.verified, item.verifyType),
+            h(
+              'span',
+              { class: 'review-row-main' },
+              h(
+                'span',
+                { class: 'review-row-head' },
+                h('b', { text: meierName(item) }),
+                h('span', { text: `@${item.handle || item.publicId || ''}` }),
+                h('span', {
+                  class: 'review-badge',
+                  text: item.role === 'superadmin' ? '最高管理员' : item.role === 'admin' ? '管理员' : '用户',
+                }),
+              ),
+              h('span', { class: 'content-sub', text: `用户 ID：${item.id}` }),
+            ),
+            item.role === 'admin' || item.role === 'superadmin'
+              ? h('span', { class: 'review-badge', text: '已是管理员' })
+              : h('button', {
+                  class: 'mini',
+                  type: 'button',
+                  text: '授予',
+                  onclick: (e) => grant(item, e.currentTarget),
+                }),
+          ),
+        ),
+      );
+    } catch (e) {
+      grantResults.replaceChildren(h('p', { class: 'follow-empty', text: safeText(e?.message, '加载失败') }));
     } finally {
       grantBtn.disabled = false;
     }
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') grantBtn.click();
   });
 
   const paint = async () => {
@@ -8123,7 +8544,7 @@ function adminAdminsDialog() {
           h(
             'div',
             { class: 'admin-row' },
-            avatarEl(row.user?.avatar, 40, !!row.user?.verified),
+            avatarEl(row.user?.avatar, 40, !!row.user?.verified, row.user?.verifyType),
             h(
               'span',
               { class: 'admin-who' },
@@ -8178,6 +8599,7 @@ function adminAdminsDialog() {
       'div',
       { class: 'admin-page' },
       h('div', { class: 'ban-search' }, input, grantBtn),
+      grantResults,
       list,
       h('p', { class: 'x-section-title', text: '操作日志' }),
       auditList,
@@ -8603,11 +9025,11 @@ function groupMembersModal(group) {
         return h(
           'div',
           { class: 'group-member' },
-          avatarEl(user.avatar, 40, !!user.verified),
+          avatarEl(user.avatar, 40, !!user.verified, user.verifyType),
           h(
             'span',
             { class: 'gm-info' },
-            h('span', { class: 'gm-name-line' }, h('b', { text: user.nickname || '成员' }), user.verified ? verifiedBadge(13) : null),
+            h('span', { class: 'gm-name-line' }, h('b', { text: user.nickname || '成员' }), user.verified ? verifiedBadge(13, user.verifyType) : null),
             h('span', { text: `@${user.handle || user.publicId || ''}` }),
           ),
           isOwner
@@ -8870,6 +9292,30 @@ function settingsSheet() {
       ...rows,
     );
 
+  // 「系统公告」固定放在菜单里，没有公告时整行隐藏；未读时右侧显示「新」
+  const noticeValue = h('span', { class: 'x-item-value', text: '' });
+  const noticeRow = menuRow('note', '系统公告', noticeValue, () => {
+    const text = noticeRow.dataset.noticeText || '';
+    const token = noticeRow.dataset.noticeToken || '';
+    menuClose();
+    if (!text) {
+      toast('暂无系统公告');
+      return;
+    }
+    if (token) markAnnouncementSeen(token);
+    announcementDetail(text);
+  });
+  noticeRow.hidden = true;
+  systemInfoOnce().then((info) => {
+    const text = safeText(info?.announcement).trim();
+    if (!text) return;
+    const token = String(info.announcementAt || text);
+    noticeRow.dataset.noticeText = text;
+    noticeRow.dataset.noticeToken = token;
+    noticeValue.textContent = announcementSeenToken() === token ? '' : '新';
+    noticeRow.hidden = false;
+  });
+
   const profile = friend
     ? h(
         'div',
@@ -8986,6 +9432,20 @@ function settingsSheet() {
       ]),
     );
   }
+
+  // 账号与密码单独成组，两行紧挨着，视觉上是一对
+  groups.push(
+    menuGroup('账号与密码', [
+      menuRow('user', '登录账号', state.me?.account || '', () => {
+        menuClose();
+        accountSheet();
+      }),
+      menuRow('key', '登录密码', '••••••••', () => {
+        menuClose();
+        passwordSheet();
+      }),
+    ]),
+  );
 
   groups.push(
     menuGroup(t('accountSection'), [
@@ -9106,6 +9566,11 @@ function settingsSheet() {
       menuRow('download', t('addToHome'), null, () => {
         addToHomeSheet();
         menuClose();
+      }),
+      noticeRow,
+      menuRow('doc', '更新记录', CHANGELOG[0]?.version || '', () => {
+        menuClose();
+        changelogDialog();
       }),
       menuRow(
         'logout',
@@ -9233,6 +9698,110 @@ function remarkSheet(user) {
   );
 }
 
+function accountSheet() {
+  const account = h('input', {
+    class: 'field',
+    type: 'text',
+    value: state.me?.account || '',
+    maxlength: 24,
+    autocapitalize: 'none',
+    autocomplete: 'username',
+  });
+  const err = h('p', { class: 'error' });
+  const tip = h('p', { class: 'form-tip', text: '账号不能与他人重复。账号用于登录，3–24 位字母、数字或下划线。' });
+  const save = async () => {
+    const value = account.value.trim();
+    if (value === (state.me?.account || '')) {
+      err.textContent = '新账号与当前账号相同';
+      return;
+    }
+    try {
+      const data = await api.changeAccount(value, '');
+      applySession(data);
+      toast('账号已更新');
+      closeDialog();
+    } catch (e) {
+      err.textContent = e.message;
+    }
+  };
+  openModal({
+    title: '修改登录账号',
+    body: h(
+      'div',
+      { class: 'form-stack' },
+      h('label', { class: 'form-label' }, h('span', { text: '新账号' }), account),
+      tip,
+      err,
+    ),
+    className: 'form-modal',
+    headExtra: h('button', {
+      class: 'modal-btn solid',
+      type: 'button',
+      text: '保存',
+      onclick: () => save(),
+    }),
+  });
+}
+
+function passwordSheet() {
+  const oldInput = h('input', {
+    class: 'field',
+    type: 'password',
+    placeholder: '原密码',
+    autocomplete: 'current-password',
+  });
+  const newInput = h('input', {
+    class: 'field',
+    type: 'password',
+    placeholder: '至少 6 位',
+    autocomplete: 'new-password',
+  });
+  const againInput = h('input', {
+    class: 'field',
+    type: 'password',
+    placeholder: '再输入一次',
+    autocomplete: 'new-password',
+  });
+  const err = h('p', { class: 'error' });
+  const save = async () => {
+    if (newInput.value.length < 6) {
+      err.textContent = '新密码至少 6 位';
+      return;
+    }
+    if (newInput.value !== againInput.value) {
+      err.textContent = '两次输入的新密码不一致';
+      return;
+    }
+    try {
+      const data = await api.changePassword(oldInput.value, newInput.value);
+      applySession(data);
+      toast('密码已更新');
+      closeDialog();
+    } catch (e) {
+      err.textContent = e.message;
+    }
+  };
+  openModal({
+    title: '修改登录密码',
+    body: h(
+      'div',
+      { class: 'form-stack' },
+      h('label', { class: 'form-label' }, h('span', { text: '原密码' }), oldInput),
+      h('label', { class: 'form-label' }, h('span', { text: '新密码' }), newInput),
+      h('label', { class: 'form-label' }, h('span', { text: '确认新密码' }), againInput),
+      h('p', { class: 'form-tip', text: '修改后当前设备保持登录，其他设备需要重新登录。' }),
+      err,
+    ),
+    className: 'form-modal',
+    headExtra: h('button', {
+      class: 'modal-btn solid',
+      type: 'button',
+      text: '保存',
+      onclick: () => save(),
+    }),
+  });
+}
+
 function renameSheet() {
   const input = h('input', { class: 'field', type: 'text', value: state.me?.nickname || '', maxlength: 16 });
   const save = async (close) => {
@@ -9286,18 +9855,26 @@ async function boot() {
 
   if (!getToken()) return authScreen();
 
-  try {
-    const data = await api.me();
-    applySession(data);
-    if (new URLSearchParams(location.search).get('post')) spaceScreen();
-    else friendsScreen();
-  } catch (e) {
-    if (e.status === 401) {
-      setToken('');
+  // 已登录设备：只要没有主动退出，就一直保持登录（网络抖动会重试，不清 token）
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const data = await api.me();
+      applySession(data);
+      if (new URLSearchParams(location.search).get('post')) spaceScreen();
+      else friendsScreen();
+      return;
+    } catch (e) {
+      if (e.status === 401) {
+        authScreen();
+        return;
+      }
+      if (attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, 900 * (attempt + 1)));
+        continue;
+      }
       authScreen();
-    } else {
-      authScreen();
-      toast('连接失败，请检查网络');
+      toast('连接失败，请检查网络后重试');
+      return;
     }
   }
 }
