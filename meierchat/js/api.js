@@ -131,6 +131,7 @@ export const api = {
   upload: (dataUrl) => request('/api/media', { method: 'POST', body: { dataUrl }, timeout: 600000 }),
   uploadFile: (name, dataUrl) =>
     request('/api/files', { method: 'POST', body: { name, dataUrl }, timeout: 120000 }),
+  asr: (url) => request('/api/asr', { method: 'POST', body: { url }, timeout: 60000 }),
   poke: (coupleId, kind) => request('/api/poke', { method: 'POST', body: { coupleId, kind } }),
 
   anniversaries: (coupleId) => request(`/api/anniversaries?coupleId=${encodeURIComponent(coupleId)}`),

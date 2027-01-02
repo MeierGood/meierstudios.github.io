@@ -7791,27 +7791,27 @@ button {
   opacity: 0.5;
 }
 
+/* 气泡内的引用：引用人在上面，被引用的话用“”包住，灰色小字 */
 .bubble-quote {
   max-width: 100%;
-  margin-bottom: 3px;
-  padding: 5px 9px;
-  border-left: 3px solid rgba(0, 0, 0, 0.16);
-  border-radius: 8px;
-  background: var(--in);
+  margin: 0 0 5px;
+  padding: 0 0 5px;
+  border-bottom: 1px solid var(--line);
+  background: none;
   color: var(--muted);
   font-size: 12.5px;
-  line-height: 1.35;
+  line-height: 1.4;
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 3px;
   overflow: hidden;
   white-space: nowrap;
 }
 
 .bubble-quote b {
   flex: none;
-  font-weight: 600;
-  color: var(--fg);
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .bubble-quote span {
@@ -7819,18 +7819,84 @@ button {
   text-overflow: ellipsis;
 }
 
-.row.out .bubble-quote {
-  border-left-color: rgba(127, 127, 127, 0.55);
-  background: rgba(127, 127, 127, 0.18);
-  color: inherit;
-  opacity: 0.85;
-}
-
+.row.out .bubble-quote,
 .row.out .bubble-quote b {
   color: inherit;
+  opacity: 0.66;
+  border-bottom-color: rgba(127, 127, 127, 0.45);
+}
+
+/* 非文字气泡（图片 / 语音 / 文件等）的引用仍贴在气泡上方 */
+.row > .bubble-quote {
+  margin: 0 2px 3px;
+  padding: 0;
+  border-bottom: 0;
 }
 
 /* 群聊里同一人连续消息：不再重复头像，气泡右移对齐 */
 .row.cont {
   margin-left: 26px;
+}
+
+/* ---------- 手机键盘：画布跟随可视区域，输入框贴住键盘顶部 ---------- */
+
+body.kb-open {
+  overflow: hidden;
+}
+
+body.kb-open #app {
+  height: var(--vvh, 100dvh);
+  transform: translateY(var(--vvt, 0px));
+}
+
+body.kb-open .composer {
+  padding-bottom: 8px;
+}
+
+/* ---------- 引用跳转：点击引用定位原消息并闪烁 ---------- */
+
+.bubble-quote {
+  cursor: pointer;
+}
+
+.bubble-quote:active {
+  opacity: 0.55;
+}
+
+@keyframes msgFlash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(29, 155, 240, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.55);
+  }
+}
+
+.row.flash .bubble,
+.row.flash .sticker,
+.row.flash .voice-bubble,
+.row.flash .file-card,
+.row.flash .shared-post-bubble {
+  animation: msgFlash 0.6s ease 3;
+}
+
+.voice-hold {
+  -webkit-touch-callout: none;
+}
+
+/* ---------- 语音气泡：长按展开转写文字 ---------- */
+
+.voice-bubble {
+  flex-wrap: wrap;
+}
+
+.voice-text {
+  flex-basis: 100%;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
 }

@@ -59,6 +59,23 @@ function themeLabel() {
 
 applyTheme(getTheme());
 
+/* 手机键盘弹起时把画布压到可视区域，输入框底部正好贴着键盘上沿 */
+function bindKeyboardViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const apply = () => {
+    const keyboard = window.innerHeight - vv.height - vv.offsetTop;
+    document.documentElement.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+    document.documentElement.style.setProperty('--vvt', `${Math.round(vv.offsetTop)}px`);
+    document.body.classList.toggle('kb-open', keyboard > 90);
+  };
+  vv.addEventListener('resize', apply);
+  vv.addEventListener('scroll', apply);
+  apply();
+}
+
+bindKeyboardViewport();
+
 const notifySupported = () => 'Notification' in window;
 const notifyGranted = () => notifySupported() && Notification.permission === 'granted';
 
@@ -75,8 +92,7 @@ function setBadge(n) {
     else navigator.clearAppBadge?.();
   } catch {
     /* 角标不受支持时忽略 */
-  }
-}
+  }}
 
 async function enableNotifications() {
   if (!notifySupported()) {
@@ -1290,6 +1306,57 @@ function announcementDetail(text) {
 
 const CHANGELOG = [
   {
+    version: 'v108',
+    items: [
+      '新增繁體中文，语言列表把中文、日文、韩文排到最后',
+      '语言切换只在汉堡菜单里，主页不再放切换按钮',
+      '接入云端语音识别：长按没有转写文字的语音会自动识别',
+    ],
+  },
+  {
+    version: 'v107',
+    items: [
+      '语音不再限制时长，想录多久录多久',
+      '长按语音气泡可以展开转写的文字',
+      '按住说话时右侧的叉号按钮去掉，上滑即可取消',
+    ],
+  },
+  {
+    version: 'v106',
+    items: [
+      '点引用内容可以跳到被引用的原消息，并在原消息上闪几下高亮',
+      '语音改回长按说话：按住录制、松开发送、上滑或移出取消',
+    ],
+  },
+  {
+    version: 'v105',
+    items: [
+      '引用格式改成「被引用者：说的话」',
+      '修复手机端语音偶尔点了没声音：播放实例不再被重建、优先录制通用性更好的 mp4 音频，播放失败会明确提示',
+    ],
+  },
+  {
+    version: 'v104',
+    items: [
+      '引用的原话并入同一个气泡：引用人在上面，被引用的话用“”包起来',
+    ],
+  },
+  {
+    version: 'v103',
+    items: [
+      '修复语音发送时提示「文件格式不支持」：录音自带的 codecs 参数导致上传被拒',
+    ],
+  },
+  {
+    version: 'v102',
+    items: [
+      '引用的原话改成气泡上方的灰色小字，不再显示成一个独立气泡',
+      '点表情按钮自动收起键盘并变成键盘按钮，点键盘按钮键盘重新弹出',
+      '手机端输入框底部与键盘顶部对齐，中间不再留白',
+      '语音改为点击开始录音、再点一下结束发送，首次进入语音时提前申请麦克风权限',
+    ],
+  },
+  {
     version: 'v101',
     items: [
       '修复管理端大量浅色按钮文字看不见（授予认证、取消认证、驳回、解禁、撤销等）',
@@ -1408,14 +1475,6 @@ function friendsScreen() {
         'aria-label': '空间',
         html: svg('space', 21, 1.6),
         onclick: () => spaceScreen(),
-      }),
-      h('button', {
-        class: 'icon-btn',
-        type: 'button',
-        'aria-label': t('language'),
-        title: t('language'),
-        html: svg('globe', 21, 1.7),
-        onclick: () => languageDialog(),
       }),
       h('button', {
         class: 'icon-btn',
@@ -1685,12 +1744,37 @@ function attachQuoteGesture(row, msg) {
   });
 }
 
-/** 气泡上方的引用块 */
+/** 引用点一下就跳到原消息，并让原消息闪几下 */
+function jumpToMessage(id) {
+  if (!id) return;
+  const list = chatRefs?.list;
+  const target = list ? [...list.querySelectorAll('[data-msg-id]')].find((el) => el.dataset.msgId === id) : null;
+  if (!target) {
+    toast('原消息不在当前聊天记录里');
+    return;
+  }
+  target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  target.classList.remove('flash');
+  // 强制重排后再加类名，连续点击也能重新闪
+  void target.offsetWidth;
+  target.classList.add('flash');
+  setTimeout(() => target.classList.remove('flash'), 2000);
+}
+
+/** 气泡内的引用：被引用者：说的话，点击可定位原消息 */
 function quoteBubbleEl(quote) {
   return h(
     'div',
-    { class: 'bubble-quote' },
-    h('b', { text: quote.senderName || '消息' }),
+    {
+      class: 'bubble-quote',
+      role: 'button',
+      tabindex: '0',
+      onclick: (event) => {
+        event.stopPropagation();
+        jumpToMessage(quote.id);
+      },
+    },
+    h('b', { text: `${quote.senderName || '消息'}：` }),
     h('span', { text: quote.content || '' }),
   );
 }
@@ -1804,9 +1888,13 @@ function chatScreen() {
   let voiceTick = 0;
   let startY = 0;
   let pendingDuration = 0;
+  let micWarmed = false;
+  let recognizer = null;
+  let transcript = '';
+  let speechOff = false;
 
   const voiceTime = h('span', { class: 'voice-time', text: '0.0s' });
-  const voiceTip = h('span', { class: 'voice-tip', text: t('holdToTalk') });
+  const voiceTip = h('span', { class: 'voice-tip', text: t('slideUpCancel') });
   const voiceStatus = h(
     'div',
     { class: 'voice-status', hidden: true },
@@ -1822,13 +1910,6 @@ function chatScreen() {
     ...[0, 1, 2, 3, 4, 5, 6].map(() => h('i')),
   );
   const voiceHold = h('button', { class: 'voice-hold', type: 'button' }, voiceLabel, voiceWave);
-  const voiceCancel = h('button', {
-    class: 'voice-cancel',
-    type: 'button',
-    hidden: true,
-    'aria-label': t('cancel'),
-    html: svg('close', 16, 2.2),
-  });
   const voiceBack = h('button', {
     class: 'voice-back',
     type: 'button',
@@ -1840,14 +1921,13 @@ function chatScreen() {
     'div',
     { class: 'voice-bar', hidden: true },
     voiceStatus,
-    h('div', { class: 'voice-row' }, voiceBack, voiceHold, voiceCancel),
+    h('div', { class: 'voice-row' }, voiceBack, voiceHold),
   );
 
   const paintVoice = () => {
     const secs = recording ? (Date.now() - startedAt) / 1000 : 0;
     voiceTime.textContent = `${secs.toFixed(1)}s`;
     voiceStatus.hidden = !recording;
-    voiceCancel.hidden = !recording;
     voiceBar.classList.toggle('recording', recording);
     voiceBar.classList.toggle('cancel', recording && cancelled);
     voiceLabel.textContent = recording
@@ -1855,16 +1935,17 @@ function chatScreen() {
         ? t('slideUpCancel')
         : t('releaseToSend')
       : t('holdToTalk');
-    voiceTip.textContent = recording && !cancelled
-      ? `${t('slideUpCancel')} · ${t('releaseToSend')}`
-      : t('slideUpCancel');
+    voiceTip.textContent =
+      recording && !cancelled
+        ? `${t('slideUpCancel')} · ${t('releaseToSend')}`
+        : t('slideUpCancel');
   };
 
   const resetVoice = () => {
+    stopTranscript();
     clearInterval(voiceTick);
     voiceTick = 0;
     recording = false;
-    pressActive = false;
     cancelled = false;
     chunks = [];
     if (mediaStream) {
@@ -1875,18 +1956,30 @@ function chatScreen() {
     paintVoice();
   };
 
-  const uploadVoice = async (blob, duration) => {
+  /** 录音文件扩展名跟着真实编码走，避免 iOS 的 m4a 被当成 webm */
+  const voiceExt = (mime = '') => {
+    if (/mp4|aac|m4a/i.test(mime)) return 'm4a';
+    if (/ogg/i.test(mime)) return 'ogg';
+    if (/mpeg|mp3/i.test(mime)) return 'mp3';
+    if (/wav/i.test(mime)) return 'wav';
+    return 'webm';
+  };
+
+  const uploadVoice = async (blob, duration, text) => {
     try {
-      const dataUrl = await readAsDataUrl(blob);
-      const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
-      const uploaded = await api.uploadFile(`voice.${ext}`, dataUrl);
+      // MediaRecorder 的 type 常带 ;codecs=opus，上传前先剥掉参数，否则会被判为不支持的格式
+      const mime = (blob.type || 'audio/webm').split(';')[0] || 'audio/webm';
+      const clean = new Blob([blob], { type: mime });
+      const dataUrl = await readAsDataUrl(clean);
+      const uploaded = await api.uploadFile(`voice.${voiceExt(mime)}`, dataUrl);
       const msg = await sendChatMessage(
         'voice',
         JSON.stringify({
           url: uploaded.url,
           duration: Math.max(1, Math.round(duration)),
-          mime: blob.type || uploaded.mime || 'audio/webm',
+          mime: uploaded.mime || mime,
           size: blob.size || uploaded.size || 0,
+          ...(text ? { text } : {}),
         }),
       );
       appendMessages([msg]);
@@ -1895,15 +1988,79 @@ function chatScreen() {
     }
   };
 
+  /** 优先 mp4/aac：iOS 和桌面浏览器都能播，webm 只在支持时才用 */
+  const pickAudioMime = () =>
+    [
+      'audio/mp4;codecs=mp4a.40.2',
+      'audio/mp4',
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/ogg;codecs=opus',
+      'audio/ogg',
+    ].find((type) => window.MediaRecorder?.isTypeSupported?.(type)) || '';
+
+  /** 录音时同步做语音转写，长按气泡就能看文字；设备不支持时静默跳过 */
+  const startTranscript = () => {
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Rec || speechOff) return;
+    try {
+      const rec = new Rec();
+      const lang = { zh: 'zh-CN', en: 'en-US', ja: 'ja-JP', ko: 'ko-KR', fr: 'fr-FR', de: 'de-DE', es: 'es-ES', ru: 'ru-RU', pt: 'pt-BR', ar: 'ar-SA' }[getLanguage()] || navigator.language || 'zh-CN';
+      rec.lang = lang;
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.onresult = (event) => {
+        let text = '';
+        for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript;
+        transcript = text.trim();
+      };
+      rec.onerror = () => {
+        // 麦克风被录音占用等情况下放弃转写，但不影响录音本身
+        speechOff = true;
+      };
+      rec.onend = () => {
+        // continuous 识别会自动断，录音还在就续上
+        if (recording && recognizer === rec) {
+          try {
+            rec.start();
+          } catch {
+            /* 忽略 */
+          }
+        }
+      };
+      transcript = '';
+      recognizer = rec;
+      rec.start();
+    } catch {
+      speechOff = true;
+    }
+  };
+
+  const stopTranscript = () => {
+    const rec = recognizer;
+    recognizer = null;
+    if (rec) {
+      try {
+        rec.onend = null;
+        rec.stop();
+      } catch {
+        /* 忽略 */
+      }
+    }
+    return transcript.trim();
+  };
+
   const startRecording = async () => {
     if (recording) return;
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    if (typeof window.MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       toast(t('voiceUnavailable'));
       return;
     }
     cancelled = false;
     try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mediaStream || !mediaStream.getTracks().some((track) => track.readyState === 'live')) {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
     } catch (err) {
       toast(
         err?.name === 'NotAllowedError' || err?.name === 'SecurityError'
@@ -1912,19 +2069,21 @@ function chatScreen() {
       );
       return;
     }
-    // 等待授权期间用户已经松手：不生成消息
-    if (!pressActive) {
-      for (const track of mediaStream.getTracks()) track.stop();
-      mediaStream = null;
-      return;
-    }
-    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(
-      (type) => window.MediaRecorder?.isTypeSupported?.(type),
-    );
+    // 授权弹窗期间已经松手：这次不算录音
+    if (!pressActive) return;
+    const mime = pickAudioMime();
     try {
-      recorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+      recorder = mime
+        ? new MediaRecorder(mediaStream, { mimeType: mime })
+        : new MediaRecorder(mediaStream);
     } catch {
-      recorder = new MediaRecorder(mediaStream);
+      try {
+        recorder = new MediaRecorder(mediaStream);
+      } catch {
+        toast(t('voiceUnavailable'));
+        resetVoice();
+        return;
+      }
     }
     chunks = [];
     recorder.ondataavailable = (event) => {
@@ -1937,31 +2096,37 @@ function chatScreen() {
     recorder.onstop = () => {
       const send = pendingSend && !cancelled;
       const duration = pendingDuration;
-      const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' });
+      const type = recorder?.mimeType || chunks[0]?.type || 'audio/webm';
+      const blob = new Blob(chunks, { type });
+      const text = stopTranscript();
       resetVoice();
       if (!send) return;
       if (duration < 0.6) {
         toast(t('voiceTooShort'));
         return;
       }
-      uploadVoice(blob, duration);
+      uploadVoice(blob, duration, text);
     };
     startedAt = Date.now();
     recording = true;
     try {
-      recorder.start();
+      recorder.start(1000);
     } catch {
       toast(t('voiceFailed'));
       resetVoice();
       return;
     }
     clearInterval(voiceTick);
+    // 不限制时长，用户说多久录多久
     voiceTick = setInterval(paintVoice, 150);
     paintVoice();
+    // 等录音的音频会话稳定后再开转写，减少抢占麦克风
+    setTimeout(() => {
+      if (recording) startTranscript();
+    }, 500);
   };
 
   const stopRecording = (send) => {
-    pressActive = false;
     pendingSend = !!send;
     if (!recording || !recorder) {
       resetVoice();
@@ -1978,34 +2143,34 @@ function chatScreen() {
     }
   };
 
-  const onVoiceMove = (event) => {
+  /* 长按说话：按住开始录音，松开发送，上滑或移出按钮取消 */
+  const onPressMove = (event) => {
     if (!pressActive) return;
     const rect = voiceHold.getBoundingClientRect();
-    if (
+    const slideUp = startY - event.clientY > 56;
+    const outside =
       event.clientX < rect.left - 24 ||
       event.clientX > rect.right + 24 ||
-      event.clientY > rect.bottom + 80
-    ) {
-      cancelled = true;
-    }
-    if (startY - event.clientY > 56) cancelled = true;
+      event.clientY > rect.bottom + 80;
+    if (slideUp || outside) cancelled = true;
     if (recording) paintVoice();
   };
 
-  const finishPress = (forceCancel = false) => {
+  const endPress = (forceCancel = false) => {
     if (!pressActive) return;
-    document.removeEventListener('pointermove', onVoiceMove);
-    document.removeEventListener('pointerup', onVoiceUp);
-    document.removeEventListener('pointercancel', onVoiceCancel);
+    document.removeEventListener('pointermove', onPressMove);
+    document.removeEventListener('pointerup', onPressUp);
+    document.removeEventListener('pointercancel', onPressCancel);
     pressActive = false;
-    stopRecording(!forceCancel && !cancelled);
+    if (forceCancel) cancelled = true;
+    stopRecording(!cancelled);
   };
 
-  function onVoiceUp() {
-    finishPress(false);
+  function onPressUp() {
+    endPress(false);
   }
-  function onVoiceCancel() {
-    finishPress(true);
+  function onPressCancel() {
+    endPress(true);
   }
 
   voiceHold.addEventListener('pointerdown', (event) => {
@@ -2015,30 +2180,39 @@ function chatScreen() {
     pressActive = true;
     cancelled = false;
     startY = event.clientY;
-    document.addEventListener('pointermove', onVoiceMove);
-    document.addEventListener('pointerup', onVoiceUp);
-    document.addEventListener('pointercancel', onVoiceCancel);
+    document.addEventListener('pointermove', onPressMove);
+    document.addEventListener('pointerup', onPressUp);
+    document.addEventListener('pointercancel', onPressCancel);
     startRecording();
   });
-  voiceCancel.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    cancelled = true;
-    if (recording) paintVoice();
-  });
-  voiceCancel.addEventListener('click', (event) => {
-    event.stopPropagation();
-    cancelled = true;
-    stopRecording(false);
-  });
+
+  /** 进入语音模式时先要一次麦克风权限，并把这条流留给录音复用 */
+  const warmMic = () => {
+    if (micWarmed) return;
+    micWarmed = true;
+    if (!navigator.mediaDevices?.getUserMedia) return;
+    if (mediaStream && mediaStream.getTracks().some((track) => track.readyState === 'live')) return;
+    navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((stream) => {
+        // 复用同一条流：部分安卓机重复申请麦克风会拿到静音轨道
+        mediaStream = stream;
+        for (const track of stream.getTracks()) {
+          track.addEventListener('ended', () => {
+            if (mediaStream === stream) mediaStream = null;
+          });
+        }
+      })
+      .catch(() => {});
+  };
 
   function enterVoice() {
-    emojiPanel.hidden = true;
-    emojiBtn.classList.remove('on');
+    closeEmoji(false);
     form.hidden = true;
     voiceBar.hidden = false;
     input.blur();
     paintVoice();
+    warmMic();
   }
 
   function exitVoice() {
@@ -2072,7 +2246,7 @@ function chatScreen() {
     quoteBar.hidden = !chatQuote;
     quoteMain.replaceChildren(
       ...(chatQuote
-        ? [h('b', { text: `引用 ${chatQuote.senderName}` }), h('span', { text: chatQuote.content })]
+        ? [h('b', { text: `${chatQuote.senderName}：` }), h('span', { text: chatQuote.content })]
         : []),
     );
   };
@@ -2114,7 +2288,8 @@ function chatScreen() {
     const end = input.selectionEnd ?? start;
     input.value = input.value.slice(0, start) + emoji + input.value.slice(end);
     const pos = start + emoji.length;
-    input.focus();
+    // 表情面板打开时不唤起键盘，直接插到光标位置
+    if (emojiPanel.hidden) input.focus();
     input.setSelectionRange(pos, pos);
     sendBtn.disabled = !input.value.trim();
   }
@@ -2131,13 +2306,38 @@ function chatScreen() {
     }
   });
 
-  emojiBtn.addEventListener('click', () => {
-    const show = emojiPanel.hidden;
-    emojiPanel.hidden = !show;
-    emojiBtn.classList.toggle('on', show);
-    if (show && !input.value) emitTyping(false);
+  /** 表情面板打开时按钮变成键盘图标，关闭时恢复表情图标 */
+  const paintEmojiBtn = () => {
+    const open = !emojiPanel.hidden;
+    emojiBtn.classList.toggle('on', open);
+    emojiBtn.innerHTML = open ? svg('keyboard', 22, 1.7) : svg('smile', 23, 1.7);
+    emojiBtn.setAttribute('aria-label', open ? '键盘' : '表情');
+  };
+
+  const openEmoji = () => {
+    emojiPanel.hidden = false;
+    paintEmojiBtn();
+    // 先收起系统键盘，面板才能完整露出
+    input.blur();
+    if (!input.value) emitTyping(false);
     requestAnimationFrame(toBottom);
+  };
+
+  const closeEmoji = (focusInput = false) => {
+    if (emojiPanel.hidden) return;
+    emojiPanel.hidden = true;
+    paintEmojiBtn();
+    if (focusInput) input.focus();
+    requestAnimationFrame(toBottom);
+  };
+
+  emojiBtn.addEventListener('click', () => {
+    if (emojiPanel.hidden) openEmoji();
+    else closeEmoji(true);
   });
+
+  // 直接点输入框时收起表情面板，把键盘让出来
+  input.addEventListener('focus', () => closeEmoji(false));
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -2170,9 +2370,17 @@ function chatScreen() {
   renderMessages();
   startSync();
   startFriendsWatch();
+
+  // 键盘弹起 / 收起时保持最新的消息可见
+  const onViewportResize = () => {
+    if (nearBottom()) requestAnimationFrame(toBottom);
+  };
+  window.visualViewport?.addEventListener('resize', onViewportResize);
+
   stopVoiceSession = () => {
     if (recording) stopRecording(false);
     else resetVoice();
+    window.visualViewport?.removeEventListener('resize', onViewportResize);
   };
 }
 
@@ -2342,6 +2550,27 @@ function voiceDuration(seconds) {
 }
 
 let voicePlayer = null;
+let voiceTickTimer = 0;
+
+/** 语音 Audio 实例缓存：列表重渲染时复用同一个对象，避免播到一半被销毁而没声音 */
+const voiceAudios = new Map();
+
+function voiceAudioFor(url) {
+  const cached = voiceAudios.get(url);
+  if (cached) return cached;
+  const audio = new Audio(url);
+  audio.preload = 'auto';
+  voiceAudios.set(url, audio);
+  if (voiceAudios.size > 40) {
+    for (const [key, item] of voiceAudios) {
+      if (item === voicePlayer) continue;
+      item.pause();
+      voiceAudios.delete(key);
+      break;
+    }
+  }
+  return audio;
+}
 
 /** 语音气泡：播放按钮 + 进度 + 剩余时长 */
 function voiceBubble(msg) {
@@ -2352,8 +2581,7 @@ function voiceBubble(msg) {
     meta = {};
   }
   const total = Math.max(1, Math.round(Number(meta.duration) || 0));
-  const audio = new Audio(asset(meta.url || ''));
-  audio.preload = 'metadata';
+  const audio = voiceAudioFor(asset(meta.url || ''));
   const btn = h('button', {
     class: 'voice-play',
     type: 'button',
@@ -2362,6 +2590,7 @@ function voiceBubble(msg) {
   });
   const fill = h('span', { class: 'voice-progress-fill' });
   const time = h('span', { class: 'voice-duration', text: voiceDuration(total) });
+  const spoken = String(meta.text || '').trim();
   const wrap = h(
     'div',
     { class: 'voice-bubble' },
@@ -2369,43 +2598,103 @@ function voiceBubble(msg) {
     h('span', { class: 'voice-progress' }, fill),
     time,
   );
-  let tick = 0;
+  // 长按气泡：有转写文字就展开/收起，没有就去云端识别一次
+  const textEl = h('div', { class: 'voice-text', hidden: true, text: spoken });
+  wrap.append(textEl);
+  let asking = false;
+  const toggleText = async () => {
+    if (textEl.textContent) {
+      textEl.hidden = !textEl.hidden;
+      return;
+    }
+    if (asking) return;
+    asking = true;
+    toast(t('asrLoading'));
+    try {
+      const res = await api.asr(meta.url || '');
+      const text = String(res?.text || '').trim();
+      textEl.textContent = text;
+      textEl.hidden = false;
+      if (!text) toast(t('asrEmpty'));
+    } catch (e) {
+      toast(e?.message || t('asrFailed'));
+    } finally {
+      asking = false;
+    }
+  };
+  let pressTimer = 0;
+  let pressX = 0;
+  let pressY = 0;
+  const clearPress = () => {
+    clearTimeout(pressTimer);
+    pressTimer = 0;
+  };
+  wrap.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('.voice-play')) return;
+    pressX = event.clientX;
+    pressY = event.clientY;
+    clearPress();
+    pressTimer = setTimeout(() => {
+      pressTimer = 0;
+      toggleText();
+    }, 480);
+  });
+  wrap.addEventListener('pointermove', (event) => {
+    if (!pressTimer) return;
+    if (Math.abs(event.clientX - pressX) > 10 || Math.abs(event.clientY - pressY) > 10) clearPress();
+  });
+  wrap.addEventListener('pointerup', clearPress);
+  wrap.addEventListener('pointercancel', clearPress);
+  wrap.addEventListener('contextmenu', (event) => event.preventDefault());
   const paint = () => {
     const length = audio.duration && Number.isFinite(audio.duration) ? audio.duration : total;
     fill.style.width = `${Math.min(100, (audio.currentTime / (length || 1)) * 100)}%`;
     time.textContent = voiceDuration(Math.max(0, length - audio.currentTime));
   };
+  let wantPlay = false;
   btn.addEventListener('click', (event) => {
     event.stopPropagation();
     if (voicePlayer && voicePlayer !== audio) voicePlayer.pause();
     voicePlayer = audio;
-    if (audio.paused) {
-      audio.play().catch(() => toast(t('voiceFailed')));
-    } else {
+    if (!audio.paused) {
       audio.pause();
+      return;
     }
+    wantPlay = true;
+    // 还没加载过就先 load，播不动时再给一次明确的提示
+    if (audio.error || audio.readyState === 0) audio.load();
+    const playing = audio.play();
+    if (playing?.catch) playing.catch(() => toast(t('voicePlayFailed')));
   });
-  audio.addEventListener('play', () => {
+  audio.onplay = () => {
+    wantPlay = false;
     btn.innerHTML = svg('pause', 14, 2);
-    clearInterval(tick);
-    tick = setInterval(paint, 160);
-  });
-  audio.addEventListener('pause', () => {
+    clearInterval(voiceTickTimer);
+    voiceTickTimer = setInterval(paint, 160);
+  };
+  audio.onpause = () => {
     btn.innerHTML = svg('play', 14, 2);
-    clearInterval(tick);
+    clearInterval(voiceTickTimer);
+    voiceTickTimer = 0;
     paint();
-  });
-  audio.addEventListener('ended', () => {
+  };
+  audio.onended = () => {
     btn.innerHTML = svg('play', 14, 2);
-    clearInterval(tick);
+    clearInterval(voiceTickTimer);
+    voiceTickTimer = 0;
     audio.currentTime = 0;
     fill.style.width = '0%';
     time.textContent = voiceDuration(total);
-  });
-  audio.addEventListener('error', () => {
-    toast(t('voiceFailed'));
+  };
+  audio.onerror = () => {
     btn.innerHTML = svg('play', 14, 2);
-  });
+    clearInterval(voiceTickTimer);
+    voiceTickTimer = 0;
+    if (wantPlay) {
+      wantPlay = false;
+      toast(t('voicePlayFailed'));
+    }
+  };
   return wrap;
 }
 
@@ -5882,7 +6171,13 @@ function messageRow(msg, prev) {
   } else {
     bubble = h('div', { class: 'bubble', text: msg.content });
   }
-  if (msg.quote) row.append(quoteBubbleEl(msg.quote));
+  if (msg.quote) {
+    // 文字气泡：引用放在同一个气泡里、正文上方；其他类型仍贴在气泡上面
+    const inside = bubble.classList.contains('bubble') && !bubble.classList.contains('has-img');
+    if (inside) bubble.prepend(quoteBubbleEl(msg.quote));
+    else row.append(quoteBubbleEl(msg.quote));
+  }
+  row.dataset.msgId = msg.id;
   row.append(attachRecallGesture(row, msg, bubble));
   attachQuoteGesture(row, msg);
   return row;
